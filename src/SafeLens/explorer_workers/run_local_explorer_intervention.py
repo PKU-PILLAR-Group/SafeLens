@@ -22,6 +22,7 @@ from SafeLens.explorer_sae import (
     QWEN25_7B_INSTRUCT_MODEL,
     QWEN25_7B_INSTRUCT_SAE_RELEASE,
     explorer_sae_converter,
+    gemma_scope_local_checkpoint_available,
     load_local_gemma_scope_sae,
     load_local_qwen25_sae,
     model_names_match,
@@ -444,11 +445,6 @@ def _load_sae(
     sae_id: str,
     expected_model_name: str,
 ) -> Any:
-    try:
-        from sae_lens import SAE
-    except ImportError:
-        SAE = None
-
     model = getattr(wrapper, "model", None)
     if model is None:
         raise RuntimeError("The base model must be loaded before the SAE.")
@@ -471,6 +467,22 @@ def _load_sae(
             device=model_device,
             dtype=model_dtype,
         )
+    # Reuse configured checkpoints before SAE Lens starts a separate Hub download.
+    # Feature discovery shares this loader with intervention jobs.
+    if gemma_scope_local_checkpoint_available(
+        model_name=expected_model_name, release=release, sae_id=sae_id
+    ):
+        return load_local_gemma_scope_sae(
+            model_name=expected_model_name,
+            release=release,
+            sae_id=sae_id,
+            device=model_device,
+            dtype=model_dtype,
+        )
+    try:
+        from sae_lens import SAE
+    except ImportError:
+        SAE = None
     if SAE is None:
         return load_local_gemma_scope_sae(
             model_name=expected_model_name,

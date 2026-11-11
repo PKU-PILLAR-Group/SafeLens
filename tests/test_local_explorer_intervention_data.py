@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import importlib.util
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -10,6 +12,54 @@ SPEC = importlib.util.spec_from_file_location("run_local_explorer_intervention",
 assert SPEC is not None and SPEC.loader is not None
 MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
+
+
+@pytest.mark.parametrize("layer,l0", [(9, 121), (20, 81), (31, 109)])
+def test_sae_loader_uses_existing_gemma_checkpoint_before_hub_download(
+    monkeypatch, tmp_path: Path, layer: int, l0: int
+) -> None:
+    np = pytest.importorskip("numpy")
+    torch = pytest.importorskip("torch")
+    checkpoint = (
+        tmp_path
+        / f"gemma-scope-9b-it-res/layer_{layer}/width_131k/average_l0_{l0}/params.npz"
+    )
+    checkpoint.parent.mkdir(parents=True)
+    np.savez(
+        checkpoint,
+        W_enc=np.array([[1, -1, 0], [0, 1, 2]], dtype=np.float32),
+        W_dec=np.array([[1, 0], [0, 1], [1, 1]], dtype=np.float32),
+        b_enc=np.zeros(3, dtype=np.float32),
+        b_dec=np.zeros(2, dtype=np.float32),
+        threshold=np.zeros(3, dtype=np.float32),
+    )
+    monkeypatch.setenv("SAFELENS_GEMMA_SAE_CACHE", str(tmp_path))
+    monkeypatch.delenv("SAFELENS_GEMMA_SCOPE_9B_IT_SAE_PATH", raising=False)
+    monkeypatch.delenv("SAFELENS_GEMMA_SAE_PATH", raising=False)
+    remote_calls = []
+
+    def download(**kwargs):
+        remote_calls.append(kwargs)
+        raise OSError("Hub download should not be needed for an existing local checkpoint")
+
+    monkeypatch.setitem(
+        sys.modules, "sae_lens", SimpleNamespace(SAE=SimpleNamespace(from_pretrained=download))
+    )
+    wrapper = SimpleNamespace(model=torch.nn.Linear(2, 2).to(dtype=torch.bfloat16))
+
+    sae = MODULE._load_sae(
+        wrapper,
+        release="gemma-scope-9b-it-res-canonical",
+        sae_id=f"layer_{layer}/width_131k/canonical",
+        expected_model_name="google/gemma-2-9b-it",
+    )
+
+    assert remote_calls == []
+    assert sae.model_name == "google/gemma-2-9b-it"
+    assert sae.W_dec.dtype == torch.bfloat16
+    torch.testing.assert_close(
+        sae.encode(torch.tensor([[1.0, 2.0]])), torch.tensor([[1.0, 1.0, 4.0]])
+    )
 
 
 def test_intervention_diff_distance_and_lexical_proxy_are_explicit() -> None:
