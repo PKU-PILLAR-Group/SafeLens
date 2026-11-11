@@ -502,8 +502,8 @@
 .dataset-job-progress header > span { margin: 0; }
 .dataset-job-progress header strong { overflow-wrap: anywhere; color: #3d4b51; font-size: 13px; }
 .dataset-job-progress header b { color: #14746f; font-size: 15px; }
-.dataset-job-progress > div { height: 7px; overflow: hidden; border-radius: 4px; margin-top: 15px; background: #e6eaea; }
-.dataset-job-progress > div i { height: 100%; display: block; background: #147c78; transition: width 180ms ease; }
+.dataset-job-progress-bar { height: 7px; overflow: hidden; border-radius: 4px; margin-top: 15px; background: #e6eaea; }
+.dataset-job-progress-bar > i { height: 100%; display: block; background: #147c78; transition: width 180ms ease; }
 .dataset-job-progress > p { margin: 12px 0 0; color: #a23c48; font-size: 12px; white-space: pre-wrap; }
 
 .dataset-results {

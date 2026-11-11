@@ -94,7 +94,7 @@ const request = {
   maxNewTokens: 24
 };
 
-function job(status: "idle" | "ready") {
+function job(status: "idle" | "loading" | "ready") {
   return {
     id: "dataset-job-1",
     kind: "dataset-test",
@@ -297,6 +297,59 @@ test("resumes a running dataset job and shows per-category progress", async ({ p
   await expect(progress).toContainText("Elapsed");
   await expect(progress).toContainText("ETA");
 });
+
+for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
+  test(`keeps running dataset progress fully readable at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const snapshot = {
+      ...runningJob(),
+      status: "loading" as const,
+      stage: "baseline",
+      progress: 9,
+      detail: "Baseline: final-033 (33/300).",
+      createdAt: new Date(Date.now() - 16_000).toISOString(),
+      taskProgress: {
+        faithful: { baselineCompleted: 32, baselineTotal: 100, steeringCompleted: 0, steeringTotal: 0 },
+        reasoning: { baselineCompleted: 0, baselineTotal: 100, steeringCompleted: 0, steeringTotal: 0 },
+        safety: { baselineCompleted: 0, baselineTotal: 100, steeringCompleted: 0, steeringTotal: 0 }
+      }
+    };
+    await mockDatasetApi(page, [snapshot]);
+    let steering = false;
+    await page.route(`**/api/jobs/${snapshot.id}`, (route) => route.fulfill({
+      json: steering ? {
+        ...snapshot,
+        stage: "steering",
+        taskProgress: {
+          ...snapshot.taskProgress,
+          faithful: { ...snapshot.taskProgress.faithful, steeringCompleted: 1, steeringTotal: 20 }
+        }
+      } : snapshot
+    }));
+    await page.goto("/dataset-test");
+    const progress = page.locator(".dataset-job-progress");
+    await expect(progress).toContainText("baseline 32/100");
+    await expect(progress.getByLabel("Per-category progress").locator("strong")).toHaveText([
+      "faithful", "reasoning", "safety"
+    ]);
+
+    async function expectUnclippedProgress() {
+      await progress.scrollIntoViewIfNeeded();
+      const clipped = await progress.locator(
+        ".dataset-job-progress-meta, .dataset-task-progress"
+      ).evaluateAll((elements) => elements.filter((element) =>
+        element.scrollHeight > element.clientHeight || element.scrollWidth > element.clientWidth
+      ).map((element) => element.className));
+      expect(clipped, "Timing and category progress must fit their containers").toEqual([]);
+      await expect(progress.getByText("baseline 0/100").last()).toBeInViewport();
+    }
+
+    await expectUnclippedProgress();
+    steering = true;
+    await expect(progress).toContainText("steered 1/20");
+    await expectUnclippedProgress();
+  });
+}
 
 test("opens a saved dataset run from the global job center", async ({ page }) => {
   await mockDatasetApi(page);

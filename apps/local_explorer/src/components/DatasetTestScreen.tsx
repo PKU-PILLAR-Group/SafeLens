@@ -1178,7 +1178,7 @@ function DatasetJobResults({
     return (
       <section className="dataset-job-progress" aria-live="polite">
         <header><span>3 / Test run</span><strong>{job.detail}</strong><b>{job.progress}%</b></header>
-        <div><i style={{ width: `${job.progress}%` }} /></div>
+        <div className="dataset-job-progress-bar"><i style={{ width: `${job.progress}%` }} /></div>
         <div className="dataset-job-progress-meta">
           <span><Clock3 size={13} /> Elapsed {formatDuration(elapsed)}</span>
           {eta !== null && <span>ETA ~{formatDuration(eta)}</span>}
