@@ -714,6 +714,52 @@ def test_explorer_api_reuses_parsed_artifacts_and_invalidates_on_file_change(
     assert reads == 2
 
 
+def test_large_workspace_loads_only_selected_payload_after_indexing(
+    tmp_path: Path, monkeypatch
+) -> None:
+    # Exceed the full-payload cache capacity, as a real conversation history does.
+    for index in range(80):
+        _write_artifact(tmp_path, f"run-{index}.explorer.json", [_sample(run_id=f"run-{index}")])
+    _read_artifact_cached.cache_clear()
+    original_read_text = Path.read_text
+    reads: list[Path] = []
+
+    def counted_read_text(path: Path, *args, **kwargs):
+        if path.suffixes[-2:] == [".explorer", ".json"]:
+            reads.append(path)
+        return original_read_text(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", counted_read_text)
+    client = TestClient(create_app(tmp_path))
+    assert len(client.get("/api/runs").json()["runs"]) == 80
+    assert len(reads) == 80
+    reads.clear()
+    _read_artifact_cached.cache_clear()
+
+    # Reopening the index must not refill/evict the full-payload cache.
+    assert len(client.get("/api/runs").json()["runs"]) == 80
+    assert reads == []
+    selected_url = "/api/runs/run-0/samples/sample-a"
+    metadata = client.get(f"{selected_url}/metadata")
+    assert metadata.status_code == 200
+    assert metadata.json()["base"]["runId"] == "run-0"
+    assert client.get(f"{selected_url}/chunks/residualCells").status_code == 200
+    assert client.get(f"{selected_url}/chunks/logitLens").status_code == 200
+    assert client.get(selected_url).json()["payloadMarker"] == "served-exactly"
+    assert reads == [tmp_path / "run-0.explorer.json"]
+
+    # Added, replaced and removed files still appear immediately without a TTL.
+    _write_artifact(tmp_path, "new.explorer.json", [_sample(run_id="new-run")])
+    _write_artifact(tmp_path, "run-0.explorer.json", [_sample(run_id="replacement-run")])
+    (tmp_path / "run-1.explorer.json").unlink()
+    run_ids = {row["runId"] for row in client.get("/api/runs").json()["runs"]}
+    assert len(run_ids) == 80
+    assert {"new-run", "replacement-run"} <= run_ids
+    assert {"run-0", "run-1"}.isdisjoint(run_ids)
+    assert client.get(selected_url).status_code == 404
+    assert client.get("/api/runs/replacement-run/samples/sample-a").status_code == 200
+
+
 def test_explorer_api_prefers_physical_sidecars_and_verifies_blocks(
     tmp_path: Path, monkeypatch
 ) -> None:

@@ -3497,33 +3497,43 @@ def _scan_artifacts(
                     "artifact_too_large",
                     f"{size} bytes exceeds the {max_file_bytes}-byte compact artifact limit",
                 )
-            run_payloads = _read_artifact_cached(
+            summaries = _read_artifact_summaries_cached(
                 str(path),
+                relative_name,
                 stat.st_mtime_ns,
                 size,
             )
-            modified = datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat()
-            artifact_id = hashlib.sha256(relative_name.encode("utf-8")).hexdigest()[:16]
-            for sample in run_payloads:
-                samples.append(
-                    IndexedSample(
-                        summary=_sample_summary(
-                            sample,
-                            artifact_id=artifact_id,
-                            source_name=relative_name,
-                            modified_at=modified,
-                            size_bytes=size,
-                        ),
-                        payload=sample,
-                        physical=None,
-                    )
-                )
+            samples.extend(IndexedSample(summary=summary, payload=None) for summary in summaries)
         except (ArtifactReadError, json.JSONDecodeError, OSError, UnicodeError) as exc:
             code = exc.code if isinstance(exc, ArtifactReadError) else "artifact_read_error"
             diagnostics.append(
                 ArtifactDiagnostic(sourceName=relative_name, code=code, message=str(exc))
             )
     return samples, diagnostics
+
+
+@lru_cache(maxsize=4096)
+def _read_artifact_summaries_cached(
+    path_text: str,
+    relative_name: str,
+    modified_ns: int,
+    size_bytes: int,
+) -> tuple[RemoteRunSummary, ...]:
+    # Keep the lightweight index independent of the much smaller payload cache.
+    # Otherwise a workspace with >64 artifacts rereads every JSON on every chunk request.
+    payloads = _read_artifact_cached(path_text, modified_ns, size_bytes)
+    modified = datetime.fromtimestamp(modified_ns / 1_000_000_000, tz=timezone.utc).isoformat()
+    artifact_id = hashlib.sha256(relative_name.encode("utf-8")).hexdigest()[:16]
+    return tuple(
+        _sample_summary(
+            sample,
+            artifact_id=artifact_id,
+            source_name=relative_name,
+            modified_at=modified,
+            size_bytes=size_bytes,
+        )
+        for sample in payloads
+    )
 
 
 @lru_cache(maxsize=64)
@@ -3790,7 +3800,19 @@ def _find_indexed_sample(
     samples, _diagnostics = _scan_artifacts(root, max_file_bytes=max_file_bytes)
     for sample in samples:
         if sample.summary.runId == run_id and sample.summary.sampleId == sample_id:
-            return sample
+            if sample.physical is not None:
+                return sample
+            path = root / sample.summary.sourceName
+            try:
+                stat = path.stat()
+                if stat.st_size > max_file_bytes:
+                    continue
+                payloads = _read_artifact_cached(str(path), stat.st_mtime_ns, stat.st_size)
+                for payload in payloads:
+                    if payload["runId"] == run_id and payload["sampleId"] == sample_id:
+                        return IndexedSample(summary=sample.summary, payload=payload)
+            except (ArtifactReadError, json.JSONDecodeError, OSError, UnicodeError):
+                continue
     raise HTTPException(
         status_code=404,
         detail={
