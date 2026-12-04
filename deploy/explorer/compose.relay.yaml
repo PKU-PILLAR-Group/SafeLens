@@ -1,0 +1,14 @@
+services:
+  frps:
+    platform: linux/amd64
+    build:
+      context: ../..
+      dockerfile: deploy/explorer/Dockerfile.frp
+    command: [frps, -c, /etc/frp/frps.toml]
+    environment:
+      FRP_TOKEN: ${FRP_TOKEN:?Set a shared frp token}
+    ports:
+      - "7000:7000"
+    volumes:
+      - ./frps.toml:/etc/frp/frps.toml:ro
+    restart: unless-stopped

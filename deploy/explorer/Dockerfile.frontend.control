@@ -1,0 +1,11 @@
+ARG BASE_IMAGE=safelens-explorer-frontend:split-v7-embedded-frps
+FROM ${BASE_IMAGE}
+COPY deploy/explorer/gateway.py /opt/safelens/deploy/explorer/gateway.py
+COPY deploy/explorer/http_submit_test.py /opt/safelens/deploy/explorer/http_submit_test.py
+COPY deploy/explorer/jrun_http_lifecycle.py /opt/safelens/deploy/explorer/jrun_http_lifecycle.py
+COPY deploy/explorer/jrun.resident.yaml /opt/safelens/deploy/explorer/jrun.yaml
+ENV SAFELENS_IDLE_TIMEOUT=43200 SAFELENS_BACKEND_JOB_NAME=flagsafe-interpeterbility-backend
+RUN /opt/venv/bin/python -m py_compile /opt/safelens/deploy/explorer/gateway.py \
+    && /usr/local/bin/frps --version
+LABEL org.safelens.explorer.frontend.version="split-v8-idle-control"
+CMD ["/usr/sbin/sshd", "-D"]

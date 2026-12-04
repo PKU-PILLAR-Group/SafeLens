@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { JobProgressStream } from "./jobProgressStream";
 
 import {
   cancelPromptJob,
@@ -27,13 +28,15 @@ interface PromptRunnerState {
 export function usePromptRunner(onRunReady: (run: ExplorerRun, job: PromptJob) => void) {
   const [state, setState] = useState<PromptRunnerState>({ job: null, error: null });
   const [submitting, setSubmitting] = useState(false);
-  const streamRef = useRef<EventSource | null>(null);
+  const submissionRef = useRef<AbortController | null>(null);
+  const streamRef = useRef<JobProgressStream | null>(null);
   const activeRef = useRef<{ id: string; generation: number } | null>(null);
   const cancelRequestedRef = useRef(false);
   const generationRef = useRef(0);
   const deliveredRef = useRef(new Set<string>());
 
   const closeStream = useCallback(() => {
+    submissionRef.current?.abort();
     streamRef.current?.close();
     streamRef.current = null;
   }, []);
@@ -56,7 +59,7 @@ export function usePromptRunner(onRunReady: (run: ExplorerRun, job: PromptJob) =
   }, [closeStream, onRunReady]);
 
   const connect = useCallback((jobId: string, generation: number) => {
-    const stream = new EventSource(promptJobEventsUrl(jobId));
+    const stream = new JobProgressStream(promptJobEventsUrl(jobId));
     streamRef.current = stream;
     stream.addEventListener("job", (event) => {
       if (!(event instanceof MessageEvent)) return;
@@ -103,13 +106,15 @@ export function usePromptRunner(onRunReady: (run: ExplorerRun, job: PromptJob) =
   const submit = useCallback(async (input: PromptRunInput) => {
     closeStream();
     const generation = ++generationRef.current;
+    const controller = new AbortController();
+    submissionRef.current = controller;
     cancelRequestedRef.current = false;
     activeRef.current = { id: "submitting", generation };
     setState({ job: null, error: null });
     setSubmitting(true);
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     try {
-      const submitted = await submitPromptJob(input);
+      const submitted = await submitPromptJob(input, controller.signal);
       if (activeRef.current?.generation !== generation) return;
       activeRef.current = { id: submitted.id, generation };
       setState({ job: submitted, error: null });
@@ -174,6 +179,7 @@ export function usePromptRunner(onRunReady: (run: ExplorerRun, job: PromptJob) =
     if (!active) return;
     if (active.id === "submitting") {
       cancelRequestedRef.current = true;
+      submissionRef.current?.abort();
       return;
     }
     try {

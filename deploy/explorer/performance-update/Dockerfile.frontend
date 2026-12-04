@@ -1,0 +1,6 @@
+ARG BASE_IMAGE=safelens-explorer-frontend:split-v8-idle-control
+FROM ${BASE_IMAGE}
+COPY web/ /usr/share/nginx/html/
+COPY gateway/ /tmp/safelens-performance-gateway/
+RUN /opt/venv/bin/python /tmp/safelens-performance-gateway/install_gateway_performance.py
+LABEL org.safelens.explorer.performance="compact-requests-v1"

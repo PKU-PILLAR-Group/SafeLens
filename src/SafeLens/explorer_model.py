@@ -10,7 +10,13 @@ from typing import Any
 from SafeLens.core.base import ModelLoadConfig, PipelineConfig
 from SafeLens.utils import HuggingFaceModelWrapper, build_model_wrapper
 
-DEFAULT_EXPLORER_MODEL_CACHE = ".cache/safelens/local-explorer-real-flow"
+DEFAULT_EXPLORER_MODEL_CACHE = (
+    os.environ.get("SAFELENS_EXPLORER_MODEL_CACHE")
+    or os.environ.get("HF_HUB_CACHE")
+    or os.environ.get("HUGGINGFACE_HUB_CACHE")
+    or (str(Path(os.environ["HF_HOME"]) / "hub") if os.environ.get("HF_HOME") else None)
+    or ".cache/safelens/local-explorer-real-flow"
+)
 DEFAULT_MODELSCOPE_MODEL_CACHE = ".cache/safelens/modelscope"
 
 # ModelScope mirrors the public Gemma 3 checkpoints under the same model IDs.

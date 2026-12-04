@@ -15,7 +15,11 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from SafeLens.explorer_model import explorer_job_device, load_explorer_hf_model
+from SafeLens.explorer_model import (
+    DEFAULT_EXPLORER_MODEL_CACHE,
+    explorer_job_device,
+    load_explorer_hf_model,
+)
 from SafeLens.nla import NLAClient, get_nla_profile
 from SafeLens.utils import HuggingFaceModelWrapper
 
@@ -94,7 +98,7 @@ def main() -> None:
 def _load_base_model(model_id: str) -> HuggingFaceModelWrapper:
     cache_dir = os.environ.get(
         "SAFELENS_EXPLORER_MODEL_CACHE",
-        ".cache/safelens/local-explorer-real-flow",
+        DEFAULT_EXPLORER_MODEL_CACHE,
     )
     return load_explorer_hf_model(model_id, cache_dir=cache_dir)
 

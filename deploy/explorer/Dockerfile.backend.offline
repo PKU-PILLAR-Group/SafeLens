@@ -1,0 +1,39 @@
+FROM safelens-offline/ubuntu:24.04 AS dependencies
+ENV DEBIAN_FRONTEND=noninteractive TZ=Asia/Shanghai
+WORKDIR /opt/safelens
+COPY deploy/explorer/offline-backend/ /tmp/offline/
+RUN cd /tmp/offline && sha256sum -c SHA256SUMS \
+    && mkdir -p /var/cache/apt/archives \
+    && cp /tmp/offline/debs/*.deb /var/cache/apt/archives/ \
+    && apt-get --no-download install -y --no-install-recommends /tmp/offline/debs/*.deb \
+    && mkdir -p /run/sshd \
+    && python3 -m venv /opt/venv \
+    && /opt/venv/bin/python -m pip install --no-index --no-cache-dir --find-links=wheels \
+       -r requirements.txt -c requirements.lock \
+    && /opt/venv/bin/python -m pip check \
+    && mkdir -p /tmp/frp /usr/local/share \
+    && tar -xzf frp_0.65.0_linux_amd64.tar.gz -C /tmp/frp --strip-components=1 \
+    && cp /tmp/frp/frpc /usr/local/bin/frpc \
+    && cp /tmp/frp/LICENSE /usr/local/share/frp-LICENSE \
+    && rm -f /var/cache/apt/archives/*.deb \
+    && rm -rf /tmp/frp /tmp/offline
+
+# Copy only the installed filesystem into the final stage. The multi-GB wheel
+# download layer is not retained in the exported runtime image.
+FROM safelens-offline/ubuntu:24.04
+COPY --from=dependencies / /
+WORKDIR /opt/safelens
+ENV DEBIAN_FRONTEND=noninteractive TZ=Asia/Shanghai
+COPY deploy/explorer/backend.py deploy/explorer/run_backend.py \
+     deploy/explorer/frpc-provider.toml deploy/explorer/smoke_backend.py /opt/safelens/deploy/explorer/
+ENV PATH=/opt/venv/bin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    LANG=C.UTF-8 LC_ALL=C.UTF-8 PYTHONUNBUFFERED=1 \
+    FRPC_CONFIG=/opt/safelens/deploy/explorer/frpc-provider.toml \
+    FRPC_BIN=/usr/local/bin/frpc HF_HOME=/data/huggingface \
+    SAFELENS_EXPLORER_ARTIFACT_ROOT=/data/explorer \
+    SAFELENS_EXPLORER_JOB_DEVICE=cuda:0 \
+    SAFELENS_BACKEND_SSHD=1 SAFELENS_REQUIRE_CUDA=1
+EXPOSE 22 7861
+# Platform-compatible default. A jrun task explicitly starts run_backend.py.
+# No custom ENTRYPOINT, and no deployment credentials needed to start sshd.
+CMD ["/usr/sbin/sshd", "-D"]

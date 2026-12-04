@@ -3,6 +3,8 @@ import { APP_BASE_PATH } from "../appLocation";
 
 import { explorerRunSchema } from "../schemas/explorerArtifact";
 import type { ExplorerRun } from "../types";
+import { serializeRunJob } from "../state/runReferences";
+import { backendFetch as fetch } from "../state/backendReadiness";
 
 // Keep API calls under the mount path across all SPA screens.
 const API_BASE = `${APP_BASE_PATH}api`;
@@ -1319,12 +1321,12 @@ export interface InterventionRunInput {
   saeFeatures?: Array<{ featureIndex: number; strength: number; layer: number }>;
 }
 
-export async function submitPromptJob(input: PromptRunInput): Promise<PromptJob> {
+export async function submitPromptJob(input: PromptRunInput, signal?: AbortSignal): Promise<PromptJob> {
   const response = await fetch(`${API_BASE}/jobs/prompt`, {
     method: "POST",
     headers: { Accept: "application/json", "Content-Type": "application/json" },
     body: JSON.stringify(input)
-  });
+  }, signal);
   if (!response.ok) {
     throw await jobResponseError(response, "prompt_submit_error");
   }
@@ -1540,12 +1542,12 @@ export function promptJobEventsUrl(jobId: string) {
   return `${API_BASE}/jobs/${encodeURIComponent(jobId)}/events`;
 }
 
-export async function submitAttributionJob(input: AttributionRunInput): Promise<AttributionJob> {
+export async function submitAttributionJob(input: AttributionRunInput, signal?: AbortSignal): Promise<AttributionJob> {
   const response = await fetch(`${API_BASE}/jobs/attribution`, {
     method: "POST",
     headers: { Accept: "application/json", "Content-Type": "application/json" },
-    body: JSON.stringify(input)
-  });
+    body: serializeRunJob(input)
+  }, signal);
   if (!response.ok) {
     throw await jobResponseError(response, "attribution_submit_error");
   }
@@ -1591,12 +1593,12 @@ export async function fetchNlaPreflight(
   return parsed.data;
 }
 
-export async function submitNlaJob(input: NLARunInput): Promise<NLAJob> {
+export async function submitNlaJob(input: NLARunInput, signal?: AbortSignal): Promise<NLAJob> {
   const response = await fetch(`${API_BASE}/jobs/nla`, {
     method: "POST",
     headers: { Accept: "application/json", "Content-Type": "application/json" },
-    body: JSON.stringify(input)
-  });
+    body: serializeRunJob(input)
+  }, signal);
   if (!response.ok) throw await jobResponseError(response, "nla_submit_error");
   return parseNlaJob(await response.json());
 }
@@ -1643,12 +1645,12 @@ export async function fetchJLensPreflight(
   return parsed.data;
 }
 
-export async function submitJLensJob(input: JLensRunInput): Promise<JLensJob> {
+export async function submitJLensJob(input: JLensRunInput, signal?: AbortSignal): Promise<JLensJob> {
   const response = await fetch(`${API_BASE}/jobs/jlens`, {
     method: "POST",
     headers: { Accept: "application/json", "Content-Type": "application/json" },
-    body: JSON.stringify(input)
-  });
+    body: serializeRunJob(input)
+  }, signal);
   if (!response.ok) throw await jobResponseError(response, "jlens_submit_error");
   return parseJLensJob(await response.json());
 }
@@ -1678,12 +1680,12 @@ export async function fetchPatchingPreflight(
   return parsed.data;
 }
 
-export async function submitPatchingJob(input: PatchingRunInput): Promise<PatchingJob> {
+export async function submitPatchingJob(input: PatchingRunInput, signal?: AbortSignal): Promise<PatchingJob> {
   const response = await fetch(`${API_BASE}/jobs/patching`, {
     method: "POST",
     headers: { Accept: "application/json", "Content-Type": "application/json" },
-    body: JSON.stringify(input)
-  });
+    body: serializeRunJob(input)
+  }, signal);
   if (!response.ok) throw await jobResponseError(response, "patching_submit_error");
   return parsePatchingJob(await response.json());
 }
@@ -1805,7 +1807,7 @@ export async function submitSAEFeatureDiscoveryJob(
   const response = await fetch(`${API_BASE}/jobs/sae-discovery`, {
     method: "POST",
     headers: { Accept: "application/json", "Content-Type": "application/json" },
-    body: JSON.stringify(input)
+    body: serializeRunJob(input)
   });
   if (!response.ok) throw await jobResponseError(response, "sae_discovery_submit_error");
   return parseSAEFeatureDiscoveryJob(await response.json());
@@ -1822,12 +1824,12 @@ export async function cancelSAEFeatureDiscoveryJob(
   return parseSAEFeatureDiscoveryJob(await response.json());
 }
 
-export async function submitInterventionJob(input: InterventionRunInput): Promise<InterventionJob> {
+export async function submitInterventionJob(input: InterventionRunInput, signal?: AbortSignal): Promise<InterventionJob> {
   const response = await fetch(`${API_BASE}/jobs/intervention`, {
     method: "POST",
     headers: { Accept: "application/json", "Content-Type": "application/json" },
-    body: JSON.stringify(input)
-  });
+    body: serializeRunJob(input)
+  }, signal);
   if (!response.ok) throw await jobResponseError(response, "intervention_submit_error");
   return parseInterventionJob(await response.json());
 }

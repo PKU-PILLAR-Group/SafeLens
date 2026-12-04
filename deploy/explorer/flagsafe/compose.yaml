@@ -1,0 +1,26 @@
+services:
+  frontend:
+    image: ${SAFELENS_FRONTEND_IMAGE:?Set SAFELENS_FRONTEND_IMAGE}
+    platform: linux/amd64
+    init: true
+    restart: unless-stopped
+    env_file:
+      - ./runtime.env
+    environment:
+      SAFELENS_FRP_MODE: external
+      FRP_VISITOR_SERVER_ADDR: host.docker.internal
+      FRP_VISITOR_SERVER_PORT: "3000"
+      FRP_VISITOR_PROTOCOL: tcp
+      SAFELENS_MANAGE_SSHD: "0"
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    ports:
+      - "${SAFELENS_FRONTEND_BIND:-127.0.0.1}:${SAFELENS_FRONTEND_PORT:-8082}:8080"
+    volumes:
+      - control:/control
+      - ./jrun.yaml:/opt/safelens/deploy/explorer/jrun.yaml:ro
+      - ../frpc-frontend.toml:/etc/frp/frpc-frontend.toml:ro
+    command: [/opt/venv/bin/python, /opt/safelens/deploy/explorer/run_frontend.py]
+
+volumes:
+  control:

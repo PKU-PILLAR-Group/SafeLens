@@ -43,7 +43,9 @@ def main() -> None:
         type=Path,
         help="JSON request containing prompt, template, and prior chat messages.",
     )
-    parser.add_argument("--cache-dir", default=".cache/safelens/local-explorer-real-flow")
+    from SafeLens.explorer_model import DEFAULT_EXPLORER_MODEL_CACHE
+
+    parser.add_argument("--cache-dir", default=DEFAULT_EXPLORER_MODEL_CACHE)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--artifact-output", type=Path, default=DEFAULT_ARTIFACT_OUTPUT)
     parser.add_argument("--run-id", default="real-hf-tiny-gpt2-local-explorer")

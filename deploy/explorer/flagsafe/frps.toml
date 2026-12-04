@@ -1,0 +1,4 @@
+bindPort = 3000
+auth.method = "token"
+auth.token = {{ printf "%q" .Envs.FRP_TOKEN }}
+transport.tls.force = true

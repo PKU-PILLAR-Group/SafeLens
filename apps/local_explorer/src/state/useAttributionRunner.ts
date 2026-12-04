@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { JobProgressStream } from "./jobProgressStream";
 
 import {
   attributionJobSchema,
@@ -23,13 +24,15 @@ export function useAttributionRunner(
   const [job, setJob] = useState<AttributionJob | null>(null);
   const [error, setError] = useState<JobFailure | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const streamRef = useRef<EventSource | null>(null);
+  const submissionRef = useRef<AbortController | null>(null);
+  const streamRef = useRef<JobProgressStream | null>(null);
   const activeRef = useRef<{ id: string; generation: number } | null>(null);
   const cancelRequestedRef = useRef(false);
   const generationRef = useRef(0);
   const deliveredRef = useRef(new Set<string>());
 
   const closeStream = useCallback(() => {
+    submissionRef.current?.abort();
     streamRef.current?.close();
     streamRef.current = null;
   }, []);
@@ -52,6 +55,8 @@ export function useAttributionRunner(
   const submit = useCallback(async (input: AttributionRunInput) => {
     closeStream();
     const generation = ++generationRef.current;
+    const controller = new AbortController();
+    submissionRef.current = controller;
     cancelRequestedRef.current = false;
     activeRef.current = { id: "submitting", generation };
     setJob(null);
@@ -59,7 +64,7 @@ export function useAttributionRunner(
     setSubmitting(true);
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     try {
-      const submitted = await submitAttributionJob(input);
+      const submitted = await submitAttributionJob(input, controller.signal);
       if (activeRef.current?.generation !== generation) return;
       activeRef.current = { id: submitted.id, generation };
       setJob(submitted);
@@ -73,7 +78,7 @@ export function useAttributionRunner(
         }
         return;
       }
-      const stream = new EventSource(promptJobEventsUrl(submitted.id));
+      const stream = new JobProgressStream(promptJobEventsUrl(submitted.id));
       streamRef.current = stream;
       stream.addEventListener("job", (event) => {
         if (!(event instanceof MessageEvent)) return;
@@ -103,7 +108,7 @@ export function useAttributionRunner(
         if (activeRef.current?.generation !== generation) return;
         closeStream();
         setError((current) => current ?? jobStreamFailure(
-          "Attribution progress stream disconnected. Retry the job."
+          "Task status is unavailable. Check the backend before submitting another job."
         ));
       };
     } catch (caught) {
@@ -119,6 +124,7 @@ export function useAttributionRunner(
     if (!active) return;
     if (active.id === "submitting") {
       cancelRequestedRef.current = true;
+      submissionRef.current?.abort();
       return;
     }
     try {

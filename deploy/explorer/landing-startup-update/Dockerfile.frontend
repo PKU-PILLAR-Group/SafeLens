@@ -1,0 +1,12 @@
+ARG BASE_IMAGE=safelens-explorer-frontend:split-v8-idle-control
+FROM ${BASE_IMAGE}
+WORKDIR /opt/safelens
+COPY web/ /usr/share/nginx/html/
+COPY frontend/gateway/ /opt/safelens/deploy/explorer/
+RUN /opt/venv/bin/python -c 'from pathlib import Path; from deploy.explorer.install_landing import updated; p=Path("deploy/explorer/nginx.conf.template"); p.write_text(updated(p.read_text()))' \
+    && /opt/venv/bin/python -m py_compile deploy/explorer/gateway.py \
+    && /usr/local/bin/frps --version \
+    && /usr/local/bin/frpc --version
+LABEL org.safelens.explorer.frontend.version="landing-startup-v1"
+EXPOSE 22 8080 7000
+CMD ["/usr/sbin/sshd", "-D"]

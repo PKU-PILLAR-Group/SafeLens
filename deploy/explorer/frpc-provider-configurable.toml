@@ -1,0 +1,15 @@
+serverAddr = "{{ .Envs.FRP_SERVER_ADDR }}"
+serverPort = {{ if .Envs.FRP_SERVER_PORT }}{{ .Envs.FRP_SERVER_PORT }}{{ else }}7000{{ end }}
+loginFailExit = false
+auth.method = "token"
+auth.token = "{{ .Envs.FRP_TOKEN }}"
+transport.protocol = "{{ if .Envs.FRP_PROTOCOL }}{{ .Envs.FRP_PROTOCOL }}{{ else }}tcp{{ end }}"
+transport.tls.enable = true
+
+[[proxies]]
+name = "safelens-api"
+type = "stcp"
+secretKey = "{{ .Envs.FRP_SECRET_KEY }}"
+localIP = "127.0.0.1"
+localPort = 7861
+transport.useEncryption = true

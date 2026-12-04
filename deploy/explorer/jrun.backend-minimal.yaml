@@ -1,0 +1,26 @@
+description: Minimal offline GPU Explorer backend with frpc
+experiment:
+  name: $SAFELENS_EXPERIMENT_NAME
+job:
+  name: $SAFELENS_BACKEND_JOB_NAME
+  image: $SAFELENS_BACKEND_IMAGE
+  commands:
+    - /opt/venv/bin/python /opt/safelens/deploy/explorer/run_backend.py
+  envs:
+    FRP_SERVER_ADDR: $FRP_SERVER_ADDR
+    FRP_TOKEN: $FRP_TOKEN
+    FRP_SECRET_KEY: $FRP_SECRET_KEY
+    FRPC_CONFIG: /opt/safelens/deploy/explorer/frpc-provider.toml
+    FRPC_BIN: /usr/local/bin/frpc
+    SAFELENS_EXPLORER_ARTIFACT_ROOT: $SAFELENS_ARTIFACT_ROOT
+    SAFELENS_EXPLORER_JOB_DEVICE: cuda:0
+    SAFELENS_REQUIRE_CUDA: "1"
+    SAFELENS_BACKEND_SSHD: "1"
+  resource_config:
+    queue_name: $SAFELENS_QUEUE
+    priority: medium
+    accelerator_model: $SAFELENS_ACCELERATOR_MODEL
+    accelerator_count: 1
+    cpu_cores: 8
+    mem_gib: 64
+    shared_mem_gib: 16

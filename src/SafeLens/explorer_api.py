@@ -13,6 +13,7 @@ import re
 import subprocess
 import sys
 import threading
+import time
 import uuid
 import webbrowser
 from collections.abc import AsyncIterator, Callable, Iterator
@@ -1062,6 +1063,7 @@ def create_app(
     dataset_test_runner: JobRunner | None = None,
     dataset_history_dir: str | Path | None = None,
     allowed_models: tuple[str, ...] | None = None,
+    serve_web: bool = True,
 ) -> FastAPI:
     """Create a localhost-oriented API constrained to one artifact root."""
     if allowed_models is None:
@@ -1601,6 +1603,9 @@ def create_app(
                 detail={"code": "run_too_large", "message": "Run exceeds the compact job limit."},
             )
         try:
+            payload = _hydrate_workspace_job_payload(
+                payload, root=root, max_file_bytes=max_file_bytes
+            )
             _require_sample_metadata(payload.run, index=0)
         except ArtifactReadError as exc:
             raise HTTPException(
@@ -1615,13 +1620,8 @@ def create_app(
                     "message": "Run model is not enabled for jobs.",
                 },
             )
-        job_payload = _hydrate_workspace_job_payload(
-            payload,
-            root=root,
-            max_file_bytes=max_file_bytes,
-        )
         return attribution_manager.submit(
-            job_payload,
+            payload,
             public_request={
                 **payload.model_dump(exclude={"run"}),
                 "sourceRun": {
@@ -1641,6 +1641,9 @@ def create_app(
                 detail={"code": "run_too_large", "message": "Run exceeds the compact job limit."},
             )
         try:
+            payload = _hydrate_workspace_job_payload(
+                payload, root=root, max_file_bytes=max_file_bytes
+            )
             _require_sample_metadata(payload.run, index=0)
             compatibility = payload.run["nlaCompatibility"]
             preflight = _nla_preflight(
@@ -1689,13 +1692,8 @@ def create_app(
                     "message": "Positions must be unique token indices.",
                 },
             )
-        job_payload = _hydrate_workspace_job_payload(
-            payload,
-            root=root,
-            max_file_bytes=max_file_bytes,
-        )
         return nla_manager.submit(
-            job_payload,
+            payload,
             public_request={
                 **payload.model_dump(exclude={"run"}),
                 "sourceRun": {
@@ -1716,6 +1714,9 @@ def create_app(
                 detail={"code": "run_too_large", "message": "Run exceeds the compact job limit."},
             )
         try:
+            payload = _hydrate_workspace_job_payload(
+                payload, root=root, max_file_bytes=max_file_bytes
+            )
             _require_sample_metadata(payload.run, index=0)
             preflight = _jlens_preflight(
                 JLensPreflightRequest(
@@ -1744,13 +1745,8 @@ def create_app(
                 status_code=409,
                 detail={"code": "jlens_preflight_failed", "message": preflight.reason},
             )
-        job_payload = _hydrate_workspace_job_payload(
-            payload,
-            root=root,
-            max_file_bytes=max_file_bytes,
-        )
         return jlens_manager.submit(
-            job_payload,
+            payload,
             public_request={
                 **payload.model_dump(exclude={"run"}),
                 "sourceRun": {
@@ -1771,6 +1767,9 @@ def create_app(
                 detail={"code": "run_too_large", "message": "Run exceeds the compact job limit."},
             )
         try:
+            payload = _hydrate_workspace_job_payload(
+                payload, root=root, max_file_bytes=max_file_bytes
+            )
             _require_sample_metadata(payload.run, index=0)
             if payload.run["modelName"] not in allowed_models:
                 raise HTTPException(
@@ -1854,13 +1853,8 @@ def create_app(
                     "message": "Patch grid exceeds 2048 cells.",
                 },
             )
-        job_payload = _hydrate_workspace_job_payload(
-            payload,
-            root=root,
-            max_file_bytes=max_file_bytes,
-        )
         return patching_manager.submit(
-            job_payload,
+            payload,
             public_request={
                 **payload.model_dump(exclude={"run"}, exclude_none=True),
                 "sourceRun": {
@@ -1946,13 +1940,9 @@ def create_app(
                 status_code=409,
                 detail={"code": "intervention_preflight_failed", "message": preflight.reason},
             )
-        job_payload = _hydrate_workspace_job_payload(
-            payload,
-            root=root,
-            max_file_bytes=max_file_bytes,
-        )
+        # Already hydrated before preflight; do not scan/read the source twice.
         return intervention_manager.submit(
-            job_payload,
+            payload,
             public_request={
                 **payload.model_dump(exclude={"run"}, exclude_none=True),
                 "sourceRun": {
@@ -2090,12 +2080,17 @@ def create_app(
 
         async def stream() -> AsyncIterator[str]:
             previous = ""
+            heartbeat_at = time.monotonic()
             while not await request.is_disconnected():
                 snapshot = manager.get(job_id)
                 encoded = snapshot.model_dump_json()
                 if encoded != previous:
                     yield f"event: job\ndata: {encoded}\n\n"
                     previous = encoded
+                    heartbeat_at = time.monotonic()
+                elif time.monotonic() - heartbeat_at >= 10:
+                    yield ": keep-alive\n\n"
+                    heartbeat_at = time.monotonic()
                 if snapshot.status in TERMINAL_JOB_STATES:
                     return
                 import asyncio
@@ -2284,7 +2279,7 @@ def create_app(
             },
         )
 
-    resolved_web_root = resolve_explorer_web_root(web_root)
+    resolved_web_root = resolve_explorer_web_root(web_root) if serve_web else None
     if resolved_web_root is not None:
         assets_root = resolved_web_root / "assets"
         index_path = resolved_web_root / "index.html"
@@ -2456,7 +2451,7 @@ def _subprocess_prompt_runner(*, root: Path) -> PromptRunner:
             progress(
                 35,
                 "forward",
-                f"Running generation and collecting model activations on {device_label}; "
+                f"Preparing the model, generating and collecting activations on {device_label}; "
                 "progress is coarse during the model forward pass.",
             )
             while True:
@@ -2555,7 +2550,9 @@ def _subprocess_attribution_runner(*, root: Path) -> AttributionRunner:
             progress(
                 30,
                 "integrated-gradients",
-                f"Integrating {payload.nSteps} steps against {payload.baseline}.",
+                f"Preparing the model and integrating {payload.nSteps} steps "
+                f"against {payload.baseline}; "
+                "stage progress is coarse.",
             )
             stdout, stderr = _communicate_cancellable(process, cancel_event)
             _require_not_cancelled(cancel_event)
@@ -3796,7 +3793,35 @@ def _find_indexed_sample(
     sample_id: str,
     *,
     max_file_bytes: int,
+    canonical_generated: bool = False,
 ) -> IndexedSample:
+    # Only explicit references to backend-generated artifacts use this shortcut.
+    # Ordinary workspace lookups retain discovery ordering and duplicate handling.
+    if canonical_generated and re.fullmatch(r"[A-Za-z0-9_.-]+", run_id):
+        candidate = root / "generated" / f"{run_id}.explorer.json"
+        if candidate.resolve().is_relative_to(root.resolve()):
+            try:
+                stat = candidate.stat()
+                if stat.st_size <= max_file_bytes:
+                    for sample in _read_artifact_cached(
+                        str(candidate), stat.st_mtime_ns, stat.st_size
+                    ):
+                        if sample.get("runId") == run_id and sample.get("sampleId") == sample_id:
+                            relative = candidate.relative_to(root).as_posix()
+                            summary = _sample_summary(
+                                sample,
+                                artifact_id=hashlib.sha256(relative.encode("utf-8")).hexdigest()[
+                                    :16
+                                ],
+                                source_name=relative,
+                                modified_at=datetime.fromtimestamp(
+                                    stat.st_mtime, tz=timezone.utc
+                                ).isoformat(),
+                                size_bytes=stat.st_size,
+                            )
+                            return IndexedSample(summary=summary, payload=sample)
+            except (OSError, ArtifactReadError, ValueError, TypeError):
+                pass
     samples, _diagnostics = _scan_artifacts(root, max_file_bytes=max_file_bytes)
     for sample in samples:
         if sample.summary.runId == run_id and sample.summary.sampleId == sample_id:
@@ -3967,13 +3992,32 @@ def _hydrate_workspace_job_payload(
             str(run.get("runId", "")),
             str(run.get("sampleId", "")),
             max_file_bytes=max_file_bytes,
+            canonical_generated=run.get("_workspaceGenerated") is True,
         )
     except HTTPException as exc:
         if exc.status_code == 404:
+            if run.get("_workspaceReference") is True:
+                raise HTTPException(
+                    status_code=404,
+                    detail={
+                        "code": "source_run_unavailable",
+                        "message": "Saved source run is unavailable; "
+                        "reopen or import the source before retrying.",
+                    },
+                ) from exc
             return payload
         raise
     full_run = _full_sample_payload(indexed)
     if any(full_run.get(field) != run.get(field) for field in _JOB_RUN_IDENTITY_FIELDS):
+        if run.get("_workspaceReference") is True:
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "code": "source_run_changed",
+                    "message": "Saved source run changed; "
+                    "reload it before submitting this analysis.",
+                },
+            )
         return payload
     return payload.model_copy(update={"run": full_run})
 

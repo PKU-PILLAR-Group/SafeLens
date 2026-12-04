@@ -1,0 +1,11 @@
+**
+!web/
+!web/**
+!frontend/
+!frontend/**
+!backend/
+!backend/**
+!wheels/
+!wheels/**
+!Dockerfile.frontend
+!Dockerfile.backend

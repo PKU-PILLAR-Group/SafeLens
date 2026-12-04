@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { JobProgressStream } from "./jobProgressStream";
 
 import {
   cancelPatchingJob,
@@ -21,13 +22,15 @@ export function usePatchingRunner(onRunReady: (run: ExplorerRun, job: PatchingJo
   const [job, setJob] = useState<PatchingJob | null>(null);
   const [error, setError] = useState<JobFailure | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const streamRef = useRef<EventSource | null>(null);
+  const submissionRef = useRef<AbortController | null>(null);
+  const streamRef = useRef<JobProgressStream | null>(null);
   const activeRef = useRef<{ id: string; generation: number } | null>(null);
   const cancelRequestedRef = useRef(false);
   const generationRef = useRef(0);
   const deliveredRef = useRef(new Set<string>());
 
   const closeStream = useCallback(() => {
+    submissionRef.current?.abort();
     streamRef.current?.close();
     streamRef.current = null;
   }, []);
@@ -50,6 +53,8 @@ export function usePatchingRunner(onRunReady: (run: ExplorerRun, job: PatchingJo
   const submit = useCallback(async (input: PatchingRunInput) => {
     closeStream();
     const generation = ++generationRef.current;
+    const controller = new AbortController();
+    submissionRef.current = controller;
     cancelRequestedRef.current = false;
     activeRef.current = { id: "submitting", generation };
     setJob(null);
@@ -57,7 +62,7 @@ export function usePatchingRunner(onRunReady: (run: ExplorerRun, job: PatchingJo
     setSubmitting(true);
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     try {
-      const submitted = await submitPatchingJob(input);
+      const submitted = await submitPatchingJob(input, controller.signal);
       if (activeRef.current?.generation !== generation) return;
       activeRef.current = { id: submitted.id, generation };
       setJob(submitted);
@@ -71,7 +76,7 @@ export function usePatchingRunner(onRunReady: (run: ExplorerRun, job: PatchingJo
         }
         return;
       }
-      const stream = new EventSource(promptJobEventsUrl(submitted.id));
+      const stream = new JobProgressStream(promptJobEventsUrl(submitted.id));
       streamRef.current = stream;
       stream.addEventListener("job", (event) => {
         if (!(event instanceof MessageEvent)) return;
@@ -101,7 +106,7 @@ export function usePatchingRunner(onRunReady: (run: ExplorerRun, job: PatchingJo
         if (activeRef.current?.generation !== generation) return;
         closeStream();
         setError((current) => current ?? jobStreamFailure(
-          "Patching progress stream disconnected. Retry the job."
+          "Task status is unavailable. Check the backend before submitting another job."
         ));
       };
     } catch (caught) {
@@ -117,6 +122,7 @@ export function usePatchingRunner(onRunReady: (run: ExplorerRun, job: PatchingJo
     if (!active) return;
     if (active.id === "submitting") {
       cancelRequestedRef.current = true;
+      submissionRef.current?.abort();
       return;
     }
     try {

@@ -1,0 +1,15 @@
+serverAddr = "{{ .Envs.FRP_SERVER_ADDR }}"
+serverPort = 7000
+loginFailExit = false
+auth.method = "token"
+auth.token = "{{ .Envs.FRP_TOKEN }}"
+transport.tls.enable = true
+
+[[visitors]]
+name = "safelens-local"
+type = "stcp"
+serverName = "safelens-api"
+secretKey = "{{ .Envs.FRP_SECRET_KEY }}"
+# Nginx and visitor share the frontend container. This port stays on loopback.
+bindAddr = "127.0.0.1"
+bindPort = 7861

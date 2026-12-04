@@ -26,6 +26,7 @@ import { fetchPromptOptions } from "../api/explorerClient";
 import { generatedResponseText } from "../generatedResponse";
 import { useTurnManager } from "../state/useTurnManager";
 import { loadPendingPromptTurn } from "../state/pendingPromptTurn";
+import { applicationPath, applicationRoot } from "../state/appPaths";
 import {
   listConversations,
   type ConversationSummary,
@@ -110,7 +111,7 @@ export function ExplorerHome({
   const undoDeletionTimerRef = useRef<number | null>(null);
 
   const visibleRecords = useMemo(
-    () => records.filter((record) => !hiddenRunKeys.has(record.key)),
+    () => records.filter((record) => !record.builtIn && !hiddenRunKeys.has(record.key)),
     [hiddenRunKeys, records]
   );
   const conversations = useMemo(() => listConversations(visibleRecords), [visibleRecords]);
@@ -362,7 +363,7 @@ export function ExplorerHome({
       setConversationId(null);
       setAnalysisOpen(null);
     }
-    window.history.replaceState(null, "", "/");
+    window.history.replaceState(null, "", applicationPath("try"));
   }
 
   function updateConversationMeta(next: ConversationMetaMap) {
@@ -521,7 +522,7 @@ export function ExplorerHome({
   return (
     <div className={`chat-home ${turnManager.turns.length > 0 ? "has-conversation" : "is-empty"} ${analysisOpen ? "has-analysis" : ""}`}>
       <header className="chat-home-header">
-        <a className="chat-home-brand" href="/" aria-label="SafeLens home">
+        <a className="chat-home-brand" href={applicationRoot()} aria-label="SafeLens home">
           <span><BrainCircuit size={22} /></span>
           <strong>SafeLens</strong>
         </a>

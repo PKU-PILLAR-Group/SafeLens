@@ -108,6 +108,7 @@ interface PinCellOverrides {
 }
 import type { PatchingMetric } from "./components/PatchingCausalMatrix";
 import "./styles.css";
+import { DeploymentStatus } from "./components/DeploymentStatus";
 
 const AttentionPatternMatrix = retryableLazy(
   () => import("./components/AttentionPatternMatrix"), "AttentionPatternMatrix"
@@ -4824,6 +4825,7 @@ function selectionComponentLabel(
 
 createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
+    <DeploymentStatus />
     <App />
   </React.StrictMode>
 );

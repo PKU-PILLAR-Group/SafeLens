@@ -47,3 +47,13 @@ test_reports/
 test-results/
 playwright-report/
 yjr_local_test/
+
+# FlagSafe build inputs fetched or staged outside the repository.
+deploy/explorer/vendor/*.tar.gz
+deploy/explorer/vendor/*.part
+deploy/explorer/offline*/debs/
+deploy/explorer/offline*/wheels/
+deploy/explorer/offline*/web/
+deploy/explorer/offline*/*.tar.gz
+deploy/explorer/stream-startup-update/wheels/
+apps/local_explorer/node_modules

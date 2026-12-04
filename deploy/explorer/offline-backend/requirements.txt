@@ -1,0 +1,6 @@
+safelens[explorer,models]==0.1.0
+torch==2.7.1+cu126
+transformers==5.8.0
+accelerate==1.11.0
+httpx==0.28.1
+setuptools==78.1.0

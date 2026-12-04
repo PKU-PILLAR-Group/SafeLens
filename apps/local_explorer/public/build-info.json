@@ -1,0 +1,6 @@
+{
+  "build": "flagsafe-deploy",
+  "explorerPath": "try",
+  "defaultFrpMode": "external",
+  "flagsafeHostFrpsPort": 3000
+}

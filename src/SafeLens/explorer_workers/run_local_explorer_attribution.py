@@ -32,6 +32,10 @@ def main() -> None:
     request = job_input["request"]
     if run.get("modelName") != args.model:
         raise ValueError("Requested model does not match the source Explorer run.")
+    # Fail before loading multi-GB weights when the optional dependency is absent.
+    from SafeLens.attribution.captum import _load_layer_integrated_gradients
+
+    _load_layer_integrated_gradients()
     wrapper = load_explorer_hf_model(args.model)
     try:
         result = attribute_response_token_input(

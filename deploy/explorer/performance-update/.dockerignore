@@ -1,0 +1,9 @@
+**
+!web/
+!web/**
+!gateway/
+!gateway/**
+!backend/
+!backend/**
+!Dockerfile.frontend
+!Dockerfile.backend

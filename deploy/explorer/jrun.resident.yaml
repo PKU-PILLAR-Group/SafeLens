@@ -1,0 +1,33 @@
+description: Resident GPU Explorer backend with WebSocket frp
+experiment:
+  name: $SAFELENS_EXPERIMENT_NAME
+job:
+  name: $SAFELENS_BACKEND_JOB_NAME
+  image: $SAFELENS_BACKEND_IMAGE
+  commands:
+    - /opt/venv/bin/python /opt/safelens/deploy/explorer/run_backend.py
+  envs:
+    FRP_SERVER_ADDR: $FRP_SERVER_ADDR
+    FRP_SERVER_PORT: $FRP_SERVER_PORT
+    FRP_PROTOCOL: $FRP_PROTOCOL
+    FRP_TOKEN: $FRP_TOKEN
+    FRP_SECRET_KEY: $FRP_SECRET_KEY
+    FRPC_CONFIG: /opt/safelens/deploy/explorer/frpc-provider.toml
+    FRPC_BIN: /usr/local/bin/frpc
+    SAFELENS_EXPLORER_ARTIFACT_ROOT: $SAFELENS_ARTIFACT_ROOT
+    SAFELENS_EXPLORER_JOB_DEVICE: cuda:0
+    SAFELENS_EXPLORER_MODEL_PATHS: $SAFELENS_EXPLORER_MODEL_PATHS
+    SAFELENS_EXPLORER_MODEL_SOURCE: local
+    HF_HOME: $HF_HOME
+    HF_HUB_CACHE: $HF_HUB_CACHE
+    SAFELENS_EXPLORER_MODEL_CACHE: $HF_HUB_CACHE
+    SAFELENS_GEMMA_SAE_PRELOAD: "0"
+    SAFELENS_BACKEND_INSTANCE_ID: $SAFELENS_BACKEND_INSTANCE_ID
+  resource_config:
+    queue_name: $SAFELENS_QUEUE
+    priority: medium
+    accelerator_model: $SAFELENS_ACCELERATOR_MODEL
+    accelerator_count: 1
+    cpu_cores: 8
+    mem_gib: 64
+    shared_mem_gib: 16

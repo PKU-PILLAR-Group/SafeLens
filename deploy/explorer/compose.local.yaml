@@ -1,0 +1,35 @@
+services:
+  frontend:
+    platform: linux/amd64
+    image: safelens-explorer-frontend:split-v6-embedded-frps
+    command: [/opt/venv/bin/python, /opt/safelens/deploy/explorer/run_frontend.py]
+    build:
+      context: ../..
+      dockerfile: deploy/explorer/Dockerfile.frontend
+    environment:
+      FRP_SERVER_ADDR: ${FRP_SERVER_ADDR:?Set the externally reachable frontend host}
+      SAFELENS_FRP_MODE: embedded
+      FRP_TOKEN: ${FRP_TOKEN:?Set a shared frp token}
+      FRP_SECRET_KEY: ${FRP_SECRET_KEY:?Set the STCP secret}
+      SAFELENS_BACKEND_IMAGE: ${SAFELENS_BACKEND_IMAGE:?Set the Jiuding backend image}
+      SAFELENS_QUEUE: ${SAFELENS_QUEUE:?Set the Jiuding queue}
+      SAFELENS_ACCELERATOR_MODEL: ${SAFELENS_ACCELERATOR_MODEL:?Set the platform GPU model}
+      SAFELENS_ARTIFACT_ROOT: ${SAFELENS_ARTIFACT_ROOT:?Set the remote persistent artifact path}
+      SAFELENS_BACKEND_JOB_NAME: ${SAFELENS_BACKEND_JOB_NAME:-safelens-explorer-api}
+      SAFELENS_EXPERIMENT_NAME: ${SAFELENS_EXPERIMENT_NAME:-safelens-explorer}
+      SAFELENS_STARTUP_TIMEOUT: ${SAFELENS_STARTUP_TIMEOUT:-1800}
+      SAFELENS_EXISTING_JOB_ID: ${SAFELENS_EXISTING_JOB_ID:-}
+      AIRS_AK: ${AIRS_AK:-}
+      AIRS_SK: ${AIRS_SK:-}
+    volumes:
+      - explorer-control:/control
+      - jrun-auth:/root/.jrun
+      - ${AIRSCTL_BIN_DIR:?Directory containing the Linux airsctl executable}:/platform-bin:ro
+    ports:
+      - "127.0.0.1:${EXPLORER_WEB_PORT:-8080}:8080"
+      - "${FRP_BIND_ADDR:-0.0.0.0}:7000:7000"
+    restart: unless-stopped
+
+volumes:
+  explorer-control:
+  jrun-auth:

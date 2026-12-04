@@ -30,6 +30,16 @@ from SafeLens.explorer_sae import model_names_match
 from SafeLens.sae_profiles import list_sae_profiles
 
 
+def test_api_only_mode_disables_frontend_even_with_web_root(tmp_path: Path) -> None:
+    web_root = tmp_path / "web"
+    web_root.mkdir()
+    (web_root / "index.html").write_text("frontend", encoding="utf-8")
+    client = TestClient(create_app(tmp_path / "artifacts", web_root=web_root, serve_web=False))
+    assert client.get("/api/health").status_code == 200
+    assert client.get("/").status_code == 404
+    assert client.get("/some-spa-route").status_code == 404
+
+
 def test_sae_base_model_preflight_accepts_modelscope_snapshot(
     monkeypatch,
     tmp_path: Path,
@@ -233,7 +243,7 @@ def test_run_index_uses_original_user_prompt_instead_of_chat_template(tmp_path: 
     )
     legacy_gemma = _sample(run_id="legacy-gemma")
     legacy_gemma["prompt"] = (
-        "<bos><start_of_turn>user\nGemma question<end_of_turn>\n" "<start_of_turn>model\n"
+        "<bos><start_of_turn>user\nGemma question<end_of_turn>\n<start_of_turn>model\n"
     )
     _write_artifact(tmp_path, "prompts.explorer.json", [with_metadata, legacy_qwen, legacy_gemma])
 

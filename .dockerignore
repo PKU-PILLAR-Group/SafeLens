@@ -22,3 +22,8 @@ tests
 *.egg-info
 .coverage*
 coverage.xml
+.jrun
+offline-images
+**/.env
+**/.env.*
+**/*.env

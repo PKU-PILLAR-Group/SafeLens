@@ -1,0 +1,41 @@
+# This local base tag is imported by build_frontend_offline.sh. No remote FROM.
+FROM safelens-offline/ubuntu:24.04
+ENV DEBIAN_FRONTEND=noninteractive TZ=Etc/UTC
+WORKDIR /opt/safelens
+COPY deploy/explorer/offline-ubuntu/ /tmp/offline/
+RUN cd /tmp/offline && sha256sum -c SHA256SUMS \
+    && mkdir -p /var/cache/apt/archives \
+    && cp /tmp/offline/debs/*.deb /var/cache/apt/archives/ \
+    && apt-get --no-download install -y --no-install-recommends /tmp/offline/debs/*.deb \
+    && mkdir -p /run/sshd \
+    && python3 -m venv /opt/venv \
+    && /opt/venv/bin/python -m pip install --no-index --no-cache-dir --find-links=wheels \
+       'safelens[explorer]==0.1.0' 'jrun==0.1.0' 'httpx==0.28.1' \
+    && /opt/venv/bin/python -m pip check \
+    && mkdir -p /tmp/frp /usr/share/nginx/html /etc/frp  \
+    && tar -xzf frp_0.65.0_linux_amd64.tar.gz -C /tmp/frp --strip-components=1 \
+    && cp /tmp/frp/frpc /usr/local/bin/frpc \
+    && cp /tmp/frp/frps /usr/local/bin/frps \
+    && chmod 755 /usr/local/bin/frpc /usr/local/bin/frps \
+    && /usr/local/bin/frpc --version \
+    && /usr/local/bin/frps --version \
+    && cp /tmp/frp/LICENSE /usr/local/share/frp-LICENSE \
+    && cp -a web/. /usr/share/nginx/html/ \
+    && rm -f /var/cache/apt/archives/*.deb \
+    && rm -rf /etc/nginx/sites-enabled/default /tmp/frp /tmp/offline
+COPY deploy/explorer/gateway.py deploy/explorer/jrun_http_lifecycle.py deploy/explorer/http_submit_test.py \
+     deploy/explorer/run_frontend.py deploy/explorer/smoke_frontend.py deploy/explorer/jrun.yaml \
+     deploy/explorer/nginx.conf.template /opt/safelens/deploy/explorer/
+COPY deploy/explorer/frpc-visitor.toml /etc/frp/frpc.toml
+COPY deploy/explorer/frpc-frontend.toml /etc/frp/frpc-frontend.toml
+COPY deploy/explorer/frps.toml /etc/frp/frps.toml
+ENV EXPLORER_API_UPSTREAM=127.0.0.1:7862 \
+    SAFELENS_FRP_MODE=embedded \
+    SAFELENS_CONTROL_ROOT=/control \
+    SAFELENS_BACKEND_JOB_NAME=safelens-explorer-api \
+    SAFELENS_EXPERIMENT_NAME=safelens-explorer \
+    PATH=/opt/venv/bin:/platform-bin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+RUN /opt/venv/bin/python /opt/safelens/deploy/explorer/smoke_frontend.py
+LABEL org.safelens.explorer.frontend.version="split-v7-embedded-frps"
+EXPOSE 8080 22 7000
+CMD ["/usr/sbin/sshd", "-D"]

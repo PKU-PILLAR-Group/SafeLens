@@ -1,0 +1,5 @@
+ARG BASE_IMAGE=safelens-explorer-backend:minimal-cu126-v2
+FROM ${BASE_IMAGE}
+COPY backend/explorer_api.py /opt/venv/lib/python3.12/site-packages/SafeLens/explorer_api.py
+RUN /opt/venv/bin/python -c 'from SafeLens.explorer_api import create_app; print("API import OK")'
+LABEL org.safelens.explorer.performance="canonical-run-lookup-v1"

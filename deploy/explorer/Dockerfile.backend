@@ -1,0 +1,22 @@
+# Choose a GPU image compatible with the Jiuding host driver. Do not install a
+# different torch wheel over the CUDA-enabled torch bundled with this image.
+ARG BACKEND_BASE_IMAGE=pytorch/pytorch:2.7.1-cuda12.6-cudnn9-runtime
+FROM alpine:3.22 AS frp-build
+ARG TARGETARCH
+COPY deploy/explorer/vendor/ /vendor/
+RUN test "$TARGETARCH" = amd64 \
+    && cd /vendor && sha256sum -c SHA256SUMS \
+    && mkdir /out && tar -xzf frp_0.65.0_linux_amd64.tar.gz -C /out --strip-components=1
+
+FROM ${BACKEND_BASE_IMAGE}
+COPY --from=frp-build /out/frpc /usr/local/bin/frpc
+WORKDIR /opt/safelens
+COPY pyproject.toml README.md LICENSE ./
+COPY src/ ./src/
+COPY deploy/explorer/ ./deploy/explorer/
+RUN python -m pip install --no-cache-dir '.[explorer,models,sae,attribution,nla,modelscope]'
+ENV PYTHONUNBUFFERED=1 SAFELENS_EXPLORER_ARTIFACT_ROOT=/data \
+    FRPC_CONFIG=/opt/safelens/deploy/explorer/frpc-provider.toml \
+    FRPC_BIN=/usr/local/bin/frpc
+EXPOSE 7861
+CMD ["python", "deploy/explorer/run_backend.py"]

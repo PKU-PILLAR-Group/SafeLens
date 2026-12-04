@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="SafeLens：面向大语言模型安全研究的可解释性与干预平台。从模型生成、激活观察到归因与 Steering，构建可追踪的安全实验。">
+  <title>SafeLens · 大模型可解释性与安全干预平台</title>
+  <link rel="icon" href="./safelens-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./landing.css">
+  <script defer src="./landing.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">跳转到主要内容</a>
+  <header class="site-header">
+    <div class="nav-wrap">
+      <a class="brand" href="./" aria-label="SafeLens 首页"><img src="./safelens-mark.svg" width="35" height="35" alt=""><span>SafeLens<small>大模型可解释性与安全干预</small></span></a>
+      <nav aria-label="主导航"><a href="#approach">核心理念</a><a href="#architecture">技术架构</a><a href="#capabilities">平台能力</a><a href="#open-source">开源生态</a></nav>
+      <a class="button nav-try" href="./try">立即试用 <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero page-width" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span></span> SEE INSIDE. STEER WITH EVIDENCE.</p>
+        <h1 id="hero-title">看见模型内部，<br>理解并<span class="gradient-text">引导行为</span></h1>
+        <p class="hero-description">从一次模型回复，走进它的内部计算。<br>连接激活观察、可解释性分析与行为干预，让大模型安全研究拥有可追踪的实验依据。</p>
+        <div class="hero-actions"><a class="button primary" href="./try">立即试用 Explorer <span aria-hidden="true">→</span></a><a class="button secondary" href="#architecture">了解技术架构 <span aria-hidden="true">↓</span></a></div>
+        <section id="launch-status" class="launch-status" aria-live="polite" aria-atomic="true" hidden>
+          <div class="launch-heading"><span class="launch-spinner" aria-hidden="true"></span><strong id="launch-title">正在准备 Explorer</strong></div>
+          <p id="launch-message">正在检查后端，请稍候…</p>
+          <small>首次启动可能需要排队和拉取镜像。就绪后自动进入，无需重复点击。</small>
+          <button id="launch-cancel" type="button">取消等待</button>
+        </section>
+        <div class="hero-pillars" aria-label="研究路径"><div><strong>观察</strong><span>模型内部表征</span></div><div><strong>解释</strong><span>行为背后的证据</span></div><div><strong>干预</strong><span>可对比的实验结果</span></div></div>
+      </div>
+      <div class="hero-art" role="img" aria-label="SafeLens 串联输入、激活捕获、归因解释与行为干预，最终形成实验依据">
+        <div class="art-glow"></div><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+        <svg class="circuit" viewBox="0 0 560 440" aria-hidden="true"><defs><linearGradient id="line" x2="1" y2="1"><stop stop-color="#3bd1ce"/><stop offset="1" stop-color="#8368f8"/></linearGradient></defs><g fill="none" stroke="url(#line)" stroke-width="1.4"><path d="M145 118v38q0 15 20 15h48M415 118v38q0 15-20 15h-48M145 330v-38q0-15 20-15h48M415 330v-38q0-15-20-15h-48"/><path opacity=".45" d="m280 125 103 67-103 68-103-68zm0 35 103 67-103 68-103-68zm0 35 103 67-103 68-103-68z"/><path stroke-dasharray="3 7" opacity=".3" d="M35 220h110m270 0h110"/></g><g fill="#5edbd0"><circle cx="145" cy="156" r="3"/><circle cx="415" cy="292" r="3"/><circle cx="281" cy="127" r="3"/></g></svg>
+        <div class="art-card input"><span class="art-icon">⌁</span><small>INPUT</small><strong>模型生成</strong><span class="art-arrow">↗</span></div>
+        <div class="art-card capture"><span class="art-icon">▥</span><small>ACTIVATION</small><strong>激活捕获</strong><span class="art-arrow">↗</span></div>
+        <div class="art-core"><img src="./safelens-mark.svg" alt="" width="40" height="40"><strong>SafeLens</strong><span>机制分析 · 安全干预</span></div>
+        <div class="art-card attribution"><span class="art-icon">◎</span><small>ATTRIBUTION</small><strong>归因解释</strong><span class="art-arrow">↗</span></div>
+        <div class="art-card steering"><span class="art-icon">⤳</span><small>STEERING</small><strong>行为引导</strong><span class="art-arrow">↗</span></div>
+        <p class="art-caption"><i></i> 从内部计算到可检验的证据链</p>
+      </div>
+    </section>
+
+    <section class="panel page-width" id="approach" aria-labelledby="approach-title">
+      <p class="eyebrow"><span></span> BEYOND THE OUTPUT</p><h2 id="approach-title">安全研究，不止于看见回复</h2><p class="section-intro">把“模型说了什么”与“模型内部发生了什么”连接起来，让观察、解释和干预在同一条实验路径中协作。</p>
+      <div class="approach-grid">
+        <article class="approach-card teal"><div class="card-top"><span class="square-icon">◈</span><span class="number">01</span></div><p class="card-kicker">从输出到表征</p><h3>让内部计算可观察</h3><p>围绕层、组件与 token 查看残差流、注意力和神经元响应，不把一次回复当作研究终点。</p></article>
+        <article class="approach-card blue"><div class="card-top"><span class="square-icon">⌕</span><span class="number">02</span></div><p class="card-kicker">从相关到因果</p><h3>让分析结论有依据</h3><p>结合输入归因与 activation patching，比较关键位置和组件对模型行为的影响。</p></article>
+        <article class="approach-card violet"><div class="card-top"><span class="square-icon">⤳</span><span class="number">03</span></div><p class="card-kicker">从解释到干预</p><h3>让行为改变可检验</h3><p>在相同问题下对比干预前后的回复，将 Steering 实验与对应分析结果一起保留。</p></article>
+      </div>
+    </section>
+
+    <section class="panel architecture page-width" id="architecture" aria-labelledby="architecture-title">
+      <div class="architecture-copy"><p class="eyebrow"><span></span> ONE CONNECTED WORKFLOW</p><h2 id="architecture-title">统一接口，<br>贯通模型内部的实验路径</h2><p class="section-intro">将模型适配、激活操作和方法实现解耦。通过交互界面探索，也能沿用 Python API 与配置化工作流开展实验。</p><ol class="architecture-notes"><li><span>01</span><div><strong>模型适配层</strong><p>统一加载与组件命名，连接模型家族与分析方法。</p></div></li><li><span>02</span><div><strong>激活与方法层</strong><p>复用 hooks、缓存、归因与临时干预接口。</p></div></li><li><span>03</span><div><strong>实验与结果层</strong><p>生成、对比并保存结构化结果，回到同一份实验依据。</p></div></li></ol></div>
+      <div class="pipeline" aria-label="SafeLens 实验架构"><div class="pipeline-heading"><span>安全研究工作流</span><small>EXPERIMENT PIPELINE</small></div><div class="pipeline-row"><b>01</b><div><strong>模型与输入</strong><small>选择模型 · 提交问题</small></div><em>统一入口</em></div><div class="pipeline-arrow">↓</div><div class="pipeline-row"><b>02</b><div><strong>生成与激活捕获</strong><small>层 · 组件 · Token</small></div><em>内部表征</em></div><div class="pipeline-arrow">↓</div><div class="pipeline-branches"><div><strong>可解释性分析</strong><small>Attribution · Lens</small></div><div><strong>行为与因果干预</strong><small>Steering · Patching</small></div></div><div class="pipeline-arrow">↓</div><div class="pipeline-result">结果对比 <span>→</span> 实验记录与证据</div></div>
+      <a class="source-strip" href="https://github.com/PKU-PILLAR-Group/SafeLens" target="_blank" rel="noreferrer"><span>核心技术支撑库 <strong>SafeLens</strong></span><span>查看 GitHub <b aria-hidden="true">↗</b></span></a>
+    </section>
+
+    <section class="panel page-width" id="capabilities" aria-labelledby="capabilities-title"><p class="eyebrow"><span></span> EXPLORER CAPABILITIES</p><h2 id="capabilities-title">从一次对话，展开多维分析</h2><p class="section-intro">面向研究问题选择视角，在同一份 run 上衔接观察、解释与对照实验。</p><div class="capability-grid">
+      <article><span class="square-icon">▥</span><small>OBSERVE</small><h3>激活可视化</h3><p>围绕残差、注意力与 MLP，查看层和 token 之间的响应变化。</p></article>
+      <article><span class="square-icon">⌕</span><small>ATTRIBUTE</small><h3>输入归因</h3><p>以 Integrated Gradients 分析输入 token 对指定回复 token 的贡献。</p></article>
+      <article><span class="square-icon">◎</span><small>INSPECT</small><h3>注意力与神经元</h3><p>切换注意力头、关注 token 和神经元，定位值得继续检验的机制线索。</p></article>
+      <article><span class="square-icon">⤳</span><small>STEER</small><h3>Activation Steering</h3><p>从正负参考样本构建方向，在指定层和位置干预，并对比模型生成。</p></article>
+      <article><span class="square-icon">⧉</span><small>PATCH</small><h3>因果 Patching</h3><p>通过 clean / corrupt 输入与激活替换，检验组件对目标行为的影响。</p></article>
+      <article><span class="square-icon">◈</span><small>EXPLAIN</small><h3>稀疏特征与解释</h3><p>接入匹配的 SAE、NLA 或 Jacobian Lens 资产，进一步理解模型表征。</p></article>
+    </div><p class="dependency-note">具体功能取决于所选模型、后端依赖与预训练分析资产；不是所有方法都适用于所有模型。</p></section>
+
+    <section class="panel workflow page-width" aria-labelledby="workflow-title"><div><p class="eyebrow"><span></span> FROM QUESTION TO EVIDENCE</p><h2 id="workflow-title">让每一次干预，都回到证据</h2><p class="section-intro">保留原始问题与实验结果，在可对照的路径上持续探索模型行为。</p></div><ol class="workflow-steps"><li><small>01</small><strong>提出问题</strong></li><li><small>02</small><strong>生成回复</strong></li><li><small>03</small><strong>观察表征</strong></li><li><small>04</small><strong>执行干预</strong></li><li><small>05</small><strong>对比结果</strong></li><li><small>06</small><strong>保留记录</strong></li></ol></section>
+
+    <section class="open-source page-width" id="open-source" aria-labelledby="open-title"><p class="eyebrow"><span></span> OPEN RESEARCH INFRASTRUCTURE</p><h2 id="open-title">为研究开放，为实验而构建</h2><p>从交互式探索开始，用代码和配置延展你的工作流。</p><div class="resource-links"><a href="https://github.com/PKU-PILLAR-Group/SafeLens" target="_blank" rel="noreferrer"><span><small>SOURCE CODE</small><strong>开源代码</strong><em>模型接口、分析方法与部署示例</em></span><b aria-hidden="true">↗</b></a><a href="https://pku-pillar-group.github.io/SafeLens/" target="_blank" rel="noreferrer"><span><small>DOCUMENTATION</small><strong>使用文档</strong><em>安装指南、接口说明与实验工作流</em></span><b aria-hidden="true">↗</b></a></div><a class="button primary bottom-try" href="./try">开启一次模型内部探索 <span aria-hidden="true">→</span></a></section>
+  </main>
+  <footer class="site-footer"><div class="page-width"><a class="brand" href="./"><img src="./safelens-mark.svg" width="30" height="30" alt=""><span>SafeLens<small>可解释性 · 行为干预 · 安全研究</small></span></a><span>开源大模型安全研究工具</span><a href="https://github.com/PKU-PILLAR-Group/SafeLens/issues" target="_blank" rel="noreferrer">问题反馈 ↗</a></div></footer>
+</body>
+</html>

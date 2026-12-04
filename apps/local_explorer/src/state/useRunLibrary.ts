@@ -10,6 +10,7 @@ import {
 import { explorerRunSchema, type ArtifactDiagnostic } from "../schemas/explorerArtifact";
 import type { ExplorerRun, PinnedEvidence, WorkspaceView } from "../types";
 import type { AsyncStatus } from "../components/AsyncStatePanel";
+import { forgetWorkspaceRun, rememberWorkspaceRun } from "./runReferences";
 import {
   buildPartialExplorerRun,
   fetchViewChunks,
@@ -21,6 +22,7 @@ import {
 } from "./remoteHydration";
 
 const STORAGE_KEY = "safelens.localExplorer.importedRuns.v1";
+const GENERATED_REFS_KEY = "safelens.localExplorer.generatedRunRefs.v1";
 const USAGE_STORAGE_KEY = "safelens.localExplorer.runUsage.v1";
 const MAX_IMPORTED_RUNS = 6;
 const MAX_USAGE_RECORDS = 100;
@@ -93,7 +95,12 @@ export function useRunLibrary(builtInRun: ExplorerRun, syncLocation = true) {
     builtIn: true,
     hydration: { mode: "full" }
   }), [builtInRun]);
-  const [importedRecords, setImportedRecords] = useState<RunRecord[]>(loadImportedRecords);
+  // Saved records are an archive, not the next visitor's visible history.
+  // An explicit run/sample URL may restore that one requested artifact.
+  const [importedRecords, setImportedRecords] = useState<RunRecord[]>(() => {
+    const key = requestedRunKey();
+    return key ? loadImportedRecords().filter((record) => record.key === key) : [];
+  });
   const [remoteRecords, setRemoteRecords] = useState<RunRecord[]>([]);
   const [remoteState, setRemoteState] = useState<RemoteRunState>({
     status: "idle",
@@ -114,6 +121,8 @@ export function useRunLibrary(builtInRun: ExplorerRun, syncLocation = true) {
     initialRequestedKey === builtInRecord.key ? undefined : initialRequestedKey
   );
   const nextRequestId = useRef(0);
+  // Deliberately memory-only: a reload or new tab starts a fresh visit.
+  const visibleRunKeys = useRef(new Set(initialRequestedKey ? [initialRequestedKey] : []));
   const records = useMemo(
     () => {
       const selected = new Map<string, RunRecord>();
@@ -175,6 +184,15 @@ export function useRunLibrary(builtInRun: ExplorerRun, syncLocation = true) {
     const controller = new AbortController();
     const id = ++nextRequestId.current;
     remoteRequestRef.current = { controller, id };
+    if (visibleRunKeys.current.size === 0) {
+      setRemoteRecords([]);
+      setRemoteState({
+        status: "empty", rootName: "workspace", loadedCount: 0, diagnostics: [],
+        detail: "No runs in this visit. Saved workspace artifacts are retained but not listed."
+      });
+      remoteRequestRef.current = null;
+      return;
+    }
     setRemoteState((current) => ({
       ...current,
       status: "loading",
@@ -185,21 +203,34 @@ export function useRunLibrary(builtInRun: ExplorerRun, syncLocation = true) {
     try {
       const result = await fetchRemoteRunIndex(controller.signal);
       if (remoteRequestRef.current?.id !== id) return;
-      let recordsFromApi = result.summaries.map<RunRecord>((summary) => ({
-        key: runKey(summary),
-        run: null,
-        runId: summary.runId,
-        sampleId: summary.sampleId,
-        modelName: summary.modelName,
-        tokenCount: summary.tokenCount,
-        layerCount: summary.layerCount,
-        sourceName: summary.sourceName,
-        importedAt: summary.modifiedAt,
-        sourceType: "remote",
-        artifactId: summary.artifactId,
-        builtIn: false,
-        remoteSummary: summary
-      }));
+      // A deliberately opened derived-run link can include its ancestors for
+      // context, but never the rest of the shared workspace's conversations.
+      let linked = result.summaries.find((summary) => runKey(summary) === initialRequestedKeyRef.current);
+      const ancestors = new Set<string>();
+      while (linked?.parentRun) {
+        const parentKey = runKey(linked.parentRun);
+        if (ancestors.has(parentKey)) break;
+        ancestors.add(parentKey);
+        visibleRunKeys.current.add(parentKey);
+        linked = result.summaries.find((summary) => runKey(summary) === parentKey);
+      }
+      let recordsFromApi = result.summaries
+        .filter((summary) => visibleRunKeys.current.has(runKey(summary)))
+        .map<RunRecord>((summary) => ({
+          key: runKey(summary),
+          run: null,
+          runId: summary.runId,
+          sampleId: summary.sampleId,
+          modelName: summary.modelName,
+          tokenCount: summary.tokenCount,
+          layerCount: summary.layerCount,
+          sourceName: summary.sourceName,
+          importedAt: summary.modifiedAt,
+          sourceType: "remote",
+          artifactId: summary.artifactId,
+          builtIn: false,
+          remoteSummary: summary
+        }));
       const requestedKey = initialRequestedKeyRef.current;
       const requested = recordsFromApi.find((record) => record.key === requestedKey);
       if (requested?.remoteSummary) {
@@ -224,7 +255,7 @@ export function useRunLibrary(builtInRun: ExplorerRun, syncLocation = true) {
         loadedCount: recordsFromApi.length,
         diagnostics: result.diagnostics,
         detail: recordsFromApi.length === 0
-          ? "No Explorer artifacts were found. Bundled and imported runs remain available."
+          ? "No saved artifacts from this visit were found. Other saved history is not listed."
           : result.diagnostics.length
           ? `${recordsFromApi.length} sample${recordsFromApi.length === 1 ? "" : "s"} indexed with diagnostics.`
           : `${recordsFromApi.length} workspace sample${recordsFromApi.length === 1 ? "" : "s"} indexed; samples load on selection.`
@@ -321,10 +352,13 @@ export function useRunLibrary(builtInRun: ExplorerRun, syncLocation = true) {
     context: { view: WorkspaceView; layer?: number; tokenIndex?: number; sourceTokenIndex?: number }
   ): Promise<Pick<RunRecord, "run" | "hydration">> {
     if (summary.parentRun || summary.chunkProtocol !== "safelens-chunks-v1") {
-      return { run: await fetchRemoteRun(summary, signal), hydration: { mode: "full" } };
+      const run = await fetchRemoteRun(summary, signal);
+      rememberWorkspaceRun(run, summary.sourceName);
+      return { run, hydration: { mode: "full" } };
     }
     const metadata = await fetchRemoteRunMetadata(summary, signal);
     const shell = buildPartialExplorerRun(metadata);
+    rememberWorkspaceRun(shell, summary.sourceName);
     const layer = shell.layers.includes(context.layer ?? -1)
       ? context.layer as number
       : shell.layers[shell.layers.length - 1] ?? 0;
@@ -673,6 +707,9 @@ export function useRunLibrary(builtInRun: ExplorerRun, syncLocation = true) {
   }
 
   function addRuns(runs: ExplorerRun[], sourceName: string, schemaVersion: string) {
+    // Explicit local imports may reuse IDs while changing data; never silently
+    // replace those with a server artifact bearing the same identifiers.
+    for (const run of runs) forgetWorkspaceRun(run);
     const importedAt = new Date().toISOString();
     const additions = runs.map<RunRecord>((run) => ({
       key: runKey(run),
@@ -689,13 +726,14 @@ export function useRunLibrary(builtInRun: ExplorerRun, syncLocation = true) {
       hydration: { mode: "full" }
     }));
     const additionKeys = new Set(additions.map((record) => record.key));
+    for (const key of additionKeys) visibleRunKeys.current.add(key);
     const next = [
       ...additions,
       ...importedRecords.filter((record) => !additionKeys.has(record.key))
     ].slice(0, MAX_IMPORTED_RUNS);
 
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      persistVisibleRecords(next);
     } catch (error) {
       setMessage({
         tone: "error",
@@ -764,10 +802,12 @@ export function useRunLibrary(builtInRun: ExplorerRun, syncLocation = true) {
       builtIn: false,
       hydration: { mode: "full" }
     };
+    rememberWorkspaceRun(runWithConversation, `generated/${runWithConversation.runId}.explorer.json`);
     const next = [record, ...importedRecords.filter((item) => item.key !== record.key)]
       .slice(0, MAX_IMPORTED_RUNS);
+    visibleRunKeys.current.add(record.key);
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      persistVisibleRecords(next);
     } catch (error) {
       setMessage({
         tone: "error",
@@ -797,11 +837,13 @@ export function useRunLibrary(builtInRun: ExplorerRun, syncLocation = true) {
     initialRequestedKeyRef.current = undefined;
     const next = importedRecords.filter((record) => !removedKeys.has(record.key));
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      persistVisibleRecords(next, removedKeys);
     } catch {
       // Removing data remains useful even if persistence is unavailable.
     }
     setImportedRecords(next);
+    for (const key of removedKeys) visibleRunKeys.current.delete(key);
+    setRemoteRecords((current) => current.filter((record) => !removedKeys.has(record.key)));
     setRunUsage((current) => {
       if (![...removedKeys].some((key) => key in current)) return current;
       const nextUsage = { ...current };
@@ -1138,6 +1180,36 @@ function loadRunUsage(): Record<string, string> {
   } catch {
     return {};
   }
+}
+
+function persistVisibleRecords(records: RunRecord[], removedKeys = new Set<string>()) {
+  // Server-generated runs already have full artifacts on disk. Persist only
+  // small references in the browser: copying multi-MB activations to synchronous
+  // localStorage on every analysis blocks rendering and quickly exhausts quota.
+  const generated = records.filter((record) => record.sourceType === "generated");
+  if (generated.length || removedKeys.size) {
+    const value: unknown = JSON.parse(window.localStorage.getItem(GENERATED_REFS_KEY) ?? "[]");
+    const previous = Array.isArray(value) ? value.filter((item) =>
+      item && typeof item === "object" && typeof item.key === "string"
+    ) as Array<Record<string, unknown>> : [];
+    const keys = new Set(generated.map((record) => record.key));
+    const refs = generated.map(({ key, runId, sampleId, modelName, artifactId, sourceName, importedAt }) =>
+      ({ key, runId, sampleId, modelName, artifactId, sourceName, importedAt })
+    );
+    window.localStorage.setItem(GENERATED_REFS_KEY, JSON.stringify([
+      ...refs, ...previous.filter((item) => !keys.has(String(item.key)) && !removedKeys.has(String(item.key)))
+    ].slice(0, MAX_USAGE_RECORDS)));
+  }
+  const local = records.filter((record) => record.sourceType !== "generated");
+  if (!local.length && !removedKeys.size) return;
+  // Merge with the archive instead of overwriting it with this visit's subset.
+  const keys = new Set(local.map((record) => record.key));
+  const archived = loadImportedRecords().filter((record) =>
+    !keys.has(record.key) && !removedKeys.has(record.key)
+  );
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(
+    [...local, ...archived].slice(0, MAX_IMPORTED_RUNS)
+  ));
 }
 
 function loadImportedRecords(): RunRecord[] {

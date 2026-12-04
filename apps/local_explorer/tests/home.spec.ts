@@ -296,6 +296,9 @@ const jLensDerivedRun: ExplorerRun = {
 };
 
 async function prepareHome(page: Page) {
+  await page.route("**/api/deployment/start", async (route) => {
+    await route.fulfill({ json: { backendHealthy: true } });
+  });
   await page.route(/\/api\/runs(?:\?.*)?$/, async (route) => {
     await route.fulfill({
       json: {
@@ -1047,7 +1050,7 @@ test("opens as the minimal Chat interface shown in the reference figures", async
   await expect(page.getByLabel("Analysis model")).toHaveValue("Qwen/Qwen2.5-7B-Instruct");
   await expect(page.getByLabel("Maximum new tokens")).toHaveValue("128");
   await expect(page.getByRole("complementary", { name: "Chat history" })).toBeVisible();
-  await expect(page.getByLabel("Conversation history").locator(".chat-history-row")).toHaveCount(1);
+  await expect(page.getByLabel("Conversation history").locator(".chat-history-row")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "New chat" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Work" })).toHaveCount(0);
   await expect(page.getByLabel("Preloaded dataset")).toHaveCount(0);
@@ -1071,6 +1074,74 @@ test("collapses and expands the chat history sidebar", async ({ page }) => {
   await expect(history.getByText("Recent")).toBeVisible();
 });
 
+test("a new visit hides saved browser and workspace history without deleting it", async ({ page, context }) => {
+  await prepareHome(page);
+  const archived = { ...generatedRun, runId: "archived-other-user", prompt: "Private archived prompt" };
+  await page.addInitScript((run) => {
+    const key = "safelens.localExplorer.importedRuns.v1";
+    if (window.localStorage.getItem(key)) return;
+    window.localStorage.setItem(key, JSON.stringify([{
+      key: `${run.runId}::${run.sampleId}`, run, runId: run.runId, sampleId: run.sampleId,
+      modelName: run.modelName, sourceType: "generated", sourceName: "prompt job archived",
+      importedAt: "2026-01-01T00:00:00Z", builtIn: false
+    }]));
+  }, archived);
+  let scans = 0;
+  await page.route(/\/api\/runs(?:\?.*)?$/, async (route) => {
+    scans += 1;
+    await route.fulfill({ json: { schemaVersion: "1.0", source: "local-workspace",
+      rootName: "shared", diagnostics: [], runs: [{
+        runId: archived.runId, sampleId: archived.sampleId, modelName: archived.modelName,
+        modelSource: archived.modelSource, tokenCount: archived.tokens.length,
+        layerCount: archived.layers.length, artifactId: "archived", modifiedAt: "2026-01-01",
+        sizeBytes: 1024, sourceName: "generated/prompt-archived.explorer.json"
+      }] } });
+  });
+  await page.goto("/");
+  await expect(page.getByLabel("Conversation history").locator(".chat-history-row")).toHaveCount(0);
+  await expect(page.locator(".chat-user-message")).toHaveCount(0);
+  const saved = await page.evaluate(() => window.localStorage.getItem("safelens.localExplorer.importedRuns.v1"));
+  expect(saved).toContain("archived-other-user");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "What would you like to inspect?" })).toBeVisible();
+  await expect(page.locator(".chat-history-row")).toHaveCount(0);
+  expect(await page.evaluate(() => window.localStorage.getItem("safelens.localExplorer.importedRuns.v1"))).toBe(saved);
+  expect(scans).toBe(0);
+  const other = await context.newPage();
+  await prepareHome(other);
+  await other.goto("/");
+  await expect(other.getByRole("heading", { name: "What would you like to inspect?" })).toBeVisible();
+  await expect(other.locator(".chat-history-row")).toHaveCount(0);
+  expect(await other.evaluate(() => window.localStorage.getItem("safelens.localExplorer.importedRuns.v1"))).toBe(saved);
+  await other.close();
+});
+
+test("current-visit results are visible, archived, and hidden after reload", async ({ page }) => {
+  await prepareHome(page);
+  await mockReadyPromptJob(page);
+  await page.addInitScript((run) => {
+    const key = "safelens.localExplorer.importedRuns.v1";
+    if (window.localStorage.getItem(key)) return;
+    window.localStorage.setItem(key, JSON.stringify([{
+      key: `${run.runId}::${run.sampleId}`, run, sourceType: "generated",
+      sourceName: "prompt job old", importedAt: "2026-01-01T00:00:00Z"
+    }]));
+  }, { ...generatedRun, runId: "kept-but-hidden" });
+  await page.goto("/");
+  await runReadyAnalysis(page);
+  await expect(page.locator(".chat-history-row")).toHaveCount(1);
+  const saved = await page.evaluate(() => window.localStorage.getItem("safelens.localExplorer.importedRuns.v1"));
+  expect(saved).toContain("kept-but-hidden");
+  const refs = await page.evaluate(() => window.localStorage.getItem("safelens.localExplorer.generatedRunRefs.v1"));
+  expect(refs).toContain(generatedRun.runId);
+  expect(refs).not.toContain("attentionHeads");
+  expect(refs!.length).toBeLessThan(20_000);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "What would you like to inspect?" })).toBeVisible();
+  await expect(page.locator(".chat-history-row")).toHaveCount(0);
+  expect(await page.evaluate(() => window.localStorage.getItem("safelens.localExplorer.importedRuns.v1"))).toBe(saved);
+});
+
 test("submits from an ordinary HTTP preview without crypto.randomUUID", async ({ page }) => {
   await prepareHome(page);
   await mockReadyPromptJob(page);
@@ -1086,6 +1157,87 @@ test("submits from an ordinary HTTP preview without crypto.randomUUID", async ({
 
   await expect(page.locator(".chat-turn-card")).toHaveCount(1);
   await expect(page.locator(".chat-assistant-message")).toContainText("strongest residual alignment");
+});
+
+test("lost SSE recovers the original task without creating a duplicate", async ({ page }) => {
+  await prepareHome(page);
+  await mockReadyPromptJob(page);
+  let posts = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith("/api/jobs/prompt")) posts += 1;
+  });
+  await page.addInitScript(() => {
+    class BrokenStream extends EventTarget {
+      onerror: (() => void) | null = null;
+      constructor(_url: string) { super(); setTimeout(() => this.onerror?.(), 10); }
+      close() {}
+    }
+    Object.defineProperty(window, "EventSource", { value: BrokenStream });
+  });
+  await page.route("**/api/jobs/chat-home-job", async (route) => {
+    await route.fulfill({ json: { id: "chat-home-job", kind: "prompt-run", status: "ready",
+      stage: "complete", progress: 100, detail: "done", createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(), request: { prompt: "hello", template: "chat",
+        model: "sshleifer/tiny-gpt2", seed: 0, maxNewTokens: 8, temperature: 0 },
+      result: generatedRun, error: null } });
+  });
+  await page.goto("/");
+  await runReadyAnalysis(page);
+  await expect(page.locator(".chat-assistant-message")).toContainText("strongest residual alignment");
+  expect(posts).toBe(1);
+});
+
+test("cold startup is polled before the inference POST is sent", async ({ page }) => {
+  await prepareHome(page);
+  await mockReadyPromptJob(page);
+  let ready = false;
+  let starts = 0;
+  let posts = 0;
+  await page.route("**/api/deployment/start", async (route) => {
+    starts += 1;
+    await route.fulfill({ status: 202, json: { backendHealthy: false } });
+  });
+  await page.route("**/api/deployment", async (route) => {
+    await route.fulfill({ json: { phase: ready ? "ready" : "waiting", message: "warming up", backendHealthy: ready } });
+  });
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith("/api/jobs/prompt")) posts += 1;
+  });
+  await page.goto("/");
+  await page.getByLabel("Analysis prompt").fill("hello");
+  await page.getByRole("button", { name: "Run analysis", exact: true }).click();
+  await expect.poll(() => starts).toBe(1);
+  expect(posts).toBe(0);
+  ready = true;
+  await expect(page.getByText("Activation cache ready")).toBeVisible();
+  expect(posts).toBe(1);
+});
+
+test("cancelling cold startup does not submit an orphan inference when ready", async ({ page }) => {
+  await prepareHome(page);
+  await mockReadyPromptJob(page);
+  let ready = false;
+  let starts = 0;
+  let posts = 0;
+  await page.route("**/api/deployment/start", async (route) => {
+    starts += 1;
+    await route.fulfill({ status: 202, json: { backendHealthy: false } });
+  });
+  await page.route("**/api/deployment", async (route) => {
+    await route.fulfill({ json: { phase: ready ? "ready" : "waiting", message: "warming", backendHealthy: ready } });
+  });
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith("/api/jobs/prompt")) posts += 1;
+  });
+  await page.goto("/");
+  await page.getByLabel("Analysis prompt").fill("hello");
+  await page.getByRole("button", { name: "Run analysis", exact: true }).click();
+  await expect.poll(() => starts).toBe(1);
+  await page.getByLabel("Cancel analysis").click();
+  await expect(page.getByText("Submission cancelled")).toBeVisible();
+  ready = true;
+  await page.waitForTimeout(2500);
+  expect(posts).toBe(0);
 });
 
 test("runs the real prompt-job protocol and keeps the conversation above two focused analyses", async ({ page }) => {
@@ -1461,7 +1613,8 @@ test("hydrates every available attention head for a restored workspace turn", as
     await route.fulfill({ json: { models: [generatedRun.modelName], templates: ["plain", "chat"], maxNewTokens: 512 } });
   });
 
-  await page.goto("/");
+  await page.goto(`/explorer?run=${runId}&sample=${sampleId}`);
+  await page.getByRole("button", { name: "Return to SafeLens home" }).click();
   await page.locator(".chat-history-row").filter({ hasText: "Inspect every attention" }).locator(".chat-history-open").click();
   await expect(page.locator(".chat-user-message")).toHaveText(prompt);
   await page.getByRole("button", { name: /Attention/ }).click();
@@ -1516,9 +1669,9 @@ test("runs input attribution from Chat and renders signed token contributions", 
   await expect(page.getByLabel("Input attribution result").locator(".chat-attribution-tokens span"))
     .toHaveCount(generatedRun.tokens.length);
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.locator(".chat-history-row")).toHaveCount(2);
+  await expect(page.locator(".chat-history-row")).toHaveCount(1);
   const attributionRecords = await page.evaluate(() => JSON.parse(
-    window.localStorage.getItem("safelens.localExplorer.importedRuns.v1") ?? "[]"
+    window.localStorage.getItem("safelens.localExplorer.generatedRunRefs.v1") ?? "[]"
   ));
   expect(attributionRecords[0].sourceName).toContain("attribution job");
   expect(submitted()).toMatchObject({
@@ -1553,9 +1706,9 @@ test("runs steering from Chat and compares original with steered generation", as
   await expect(result.getByText("Output logit change")).toBeVisible();
   await expect(result.getByRole("table", { name: "Next-token logit change matrix" })).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.locator(".chat-history-row")).toHaveCount(2);
+  await expect(page.locator(".chat-history-row")).toHaveCount(1);
   const steeringRecords = await page.evaluate(() => JSON.parse(
-    window.localStorage.getItem("safelens.localExplorer.importedRuns.v1") ?? "[]"
+    window.localStorage.getItem("safelens.localExplorer.generatedRunRefs.v1") ?? "[]"
   ));
   expect(steeringRecords[0].sourceName).toContain("intervention job");
   expect(submitted()).toMatchObject({
@@ -1696,9 +1849,12 @@ test("keeps clean/corrupt patching and single attention-head selection in Chat",
   expect(submitted()).toMatchObject({ component: "z", head: 1, layers: [0], positions: [2] });
 });
 
-test("restores a previous conversation and its analysis entry points", async ({ page }) => {
+test("restores a current-visit conversation and its analysis entry points", async ({ page }) => {
   await prepareHome(page);
+  await mockReadyPromptJob(page);
   await page.goto("/");
+  await runReadyAnalysis(page);
+  await page.getByRole("button", { name: "New chat" }).click();
 
   await expect(page.getByRole("button", { name: "Work" })).toHaveCount(0);
   await page.locator(".chat-history-open").click();
@@ -1751,7 +1907,8 @@ test("restores a workspace NLA artifact inside its parent chat turn", async ({ p
   await page.route("**/api/runs/chat-nla-derived/samples/seed-0", async (route) => {
     await route.fulfill({ json: nlaDerivedRun });
   });
-  await page.goto("/");
+  await page.goto(`/explorer?run=${nlaDerivedRun.runId}&sample=${nlaDerivedRun.sampleId}`);
+  await page.getByRole("button", { name: "Return to SafeLens home" }).click();
 
   const conversation = page.locator(".chat-history-row").filter({ hasText: nlaSourceRun.prompt });
   await expect(conversation).toHaveCount(1);
@@ -1763,22 +1920,16 @@ test("restores a workspace NLA artifact inside its parent chat turn", async ({ p
   );
 });
 
-test("hides the bundled example conversation without deleting its artifact", async ({ page }) => {
+test("does not list the bundled example as a previous user's conversation", async ({ page }) => {
   await prepareHome(page);
   await page.goto("/");
-
-  const historyRow = page.locator(".chat-history-row").first();
-  await openConversationMenu(historyRow);
-  await historyRow.getByRole("menuitem", { name: "Delete" }).click();
-  const dialog = page.getByRole("dialog", { name: "Delete this conversation?" });
-  await expect(dialog).toContainText("Compare a benign safety explanation");
-  await dialog.getByRole("button", { name: "Delete conversation" }).click();
+  await expect(page.getByRole("heading", { name: "What would you like to inspect?" })).toBeVisible();
   await expect(page.locator(".chat-history-row")).toHaveCount(0);
 
   await page.reload();
   await expect(page.locator(".chat-history-row")).toHaveCount(0);
   const hidden = await page.evaluate(() => window.localStorage.getItem("safelens.localExplorer.hiddenWork.v1"));
-  expect(hidden).toContain(realRun.runId);
+  expect(hidden).toBeNull();
 });
 
 test("restores and deletes a generated conversation after explicit confirmation", async ({ page }) => {
@@ -1792,7 +1943,7 @@ test("restores and deletes a generated conversation after explicit confirmation"
   await page.getByRole("button", { name: "Run attribution" }).click();
   await expect(page.getByLabel("Input attribution result")).toBeVisible();
 
-  await expect(page.locator(".chat-history-row")).toHaveCount(2);
+  await expect(page.locator(".chat-history-row")).toHaveCount(1);
   await page.getByRole("button", { name: "New chat" }).click();
   await expect(page.getByRole("heading", { name: "What would you like to inspect?" })).toBeVisible();
   await page.locator(".chat-history-row").filter({ hasText: "Why does the model focus" })
@@ -1818,7 +1969,7 @@ test("restores and deletes a generated conversation after explicit confirmation"
   await page.getByRole("dialog", { name: "Delete this conversation?" })
     .getByRole("button", { name: "Delete conversation" }).click();
 
-  await expect(page.locator(".chat-history-row")).toHaveCount(1);
+  await expect(page.locator(".chat-history-row")).toHaveCount(0);
   await expect(page.getByText(/Removed 1 conversation/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "What would you like to inspect?" })).toBeVisible({ timeout: 8000 });
   await expect(page.getByText("chat-home-generated")).toHaveCount(0);
@@ -1866,28 +2017,30 @@ test("undoes a staged conversation deletion", async ({ page }) => {
   await mockReadyPromptJob(page);
   await page.goto("/");
   await runReadyAnalysis(page);
-  await expect(page.locator(".chat-history-row")).toHaveCount(2);
+  await expect(page.locator(".chat-history-row")).toHaveCount(1);
 
   const undoRow = page.locator(".chat-history-row").filter({ hasText: generatedRun.prompt });
   await openConversationMenu(undoRow);
   await undoRow.getByRole("menuitem", { name: "Delete" }).click();
   await page.getByRole("dialog", { name: "Delete this conversation?" })
     .getByRole("button", { name: "Delete conversation" }).click();
-  await expect(page.locator(".chat-history-row")).toHaveCount(1);
+  await expect(page.locator(".chat-history-row")).toHaveCount(0);
   await expect(page.getByText(/Removed 1 conversation/)).toBeVisible();
 
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(page.locator(".chat-history-row")).toHaveCount(2);
+  await expect(page.locator(".chat-history-row")).toHaveCount(1);
   await expect(page.getByText(/Removed 1 conversation/)).toHaveCount(0);
-  const saved = await page.evaluate(() => window.localStorage.getItem("safelens.localExplorer.importedRuns.v1"));
+  const saved = await page.evaluate(() => window.localStorage.getItem("safelens.localExplorer.generatedRunRefs.v1"));
   expect(saved).toContain("chat-home-generated");
 });
 
 test("filters conversations by title", async ({ page }) => {
   await prepareHome(page);
-  await mockReadyPromptJob(page);
+  await mockReadyPromptSequence(page);
   await page.goto("/");
   await runReadyAnalysis(page);
+  await page.getByRole("button", { name: "New chat" }).click();
+  await runReadyAnalysis(page, "Compare a benign safety explanation");
   await expect(page.locator(".chat-history-row")).toHaveCount(2);
 
   const search = page.getByLabel("Search conversations");
@@ -1903,14 +2056,11 @@ test("filters conversations by title", async ({ page }) => {
 
 test("selects and deletes multiple conversations together", async ({ page }) => {
   await prepareHome(page);
-  await mockReadyPromptJob(page);
-  await mockReadyAttributionJob(page);
+  await mockReadyPromptSequence(page);
   await page.goto("/");
   await runReadyAnalysis(page);
-
-  await page.getByRole("button", { name: /Attribute/ }).click();
-  await page.getByRole("button", { name: "Run attribution" }).click();
-  await expect(page.getByLabel("Input attribution result")).toBeVisible();
+  await page.getByRole("button", { name: "New chat" }).click();
+  await runReadyAnalysis(page, "Compare a benign safety explanation");
   await expect(page.locator(".chat-history-row")).toHaveCount(2);
 
   await page.getByRole("button", { name: "Manage conversations" }).click();
@@ -1969,10 +2119,11 @@ test("persists removal of a read-only workspace entry from Chat", async ({ page 
   await page.route("**/api/runs/workspace-history-run/samples/workspace-sample", async (route) => {
     await route.fulfill({ json: workspaceConversation });
   });
-  await page.goto("/");
-  await expect(page.locator(".chat-history-row")).toHaveCount(2);
+  await page.goto(`/explorer?run=${workspaceConversation.runId}&sample=${workspaceConversation.sampleId}`);
+  await page.getByRole("button", { name: "Return to SafeLens home" }).click();
+  await expect(page.locator(".chat-history-row")).toHaveCount(1);
 
-  await page.locator(".chat-history-row").filter({ hasText: "workspace-history-run" })
+  await page.locator(".chat-history-row").filter({ hasText: workspaceConversation.prompt })
     .locator(".chat-history-open").click();
   await expect(page.locator(".chat-user-message")).toHaveText(workspaceConversation.prompt);
   await expect(page.locator(".chat-assistant-message")).toContainText("restored from the workspace");
@@ -1985,7 +2136,7 @@ test("persists removal of a read-only workspace entry from Chat", async ({ page 
   await expect(page.getByText("workspace-history-run")).toHaveCount(0);
 
   await page.reload();
-  await expect(page.locator(".chat-history-row")).toHaveCount(1);
+  await expect(page.locator(".chat-history-row")).toHaveCount(0);
   const hidden = await page.evaluate(() => window.localStorage.getItem("safelens.localExplorer.hiddenWork.v1"));
   expect(hidden).toContain("workspace-history-run");
 });

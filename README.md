@@ -731,3 +731,7 @@ Near-term engineering priorities:
 - Expand real-model integration coverage across supported architecture adapters.
 - Tighten FlagSafe integration around the target downstream policy schema.
 - Add richer tutorials for activation patching, cached attribution, and model adapter development.
+
+### FlagSafe deployment
+
+The [FlagSafe deployment guide](deploy/explorer/flagsafe/README.md) covers deploying the existing frontend and GPU backend images, starting the frontend container, submitting Jiuding jobs, and connecting both sides through the shared frps.

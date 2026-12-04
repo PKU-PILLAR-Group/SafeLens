@@ -105,6 +105,7 @@ dev = [
   "pre-commit>=3.6",
   "pytest>=8",
   "pytest-cov>=5",
+  "tomli>=2; python_version < '3.11'",
   "ruff>=0.5",
   "twine>=5",
   "types-PyYAML>=6",
@@ -137,7 +138,7 @@ SafeLens = [
 ]
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 testpaths = ["tests"]
 markers = [
   "integration: tests that touch external providers, real downloads, or deployed services",

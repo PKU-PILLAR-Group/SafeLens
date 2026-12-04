@@ -1,0 +1,12 @@
+ARG BASE_IMAGE=safelens-explorer-backend:minimal-cu126-v2
+FROM ${BASE_IMAGE}
+COPY wheels/ /tmp/captum-wheels/
+# Freeze installed dependencies: never replace the existing CUDA/Torch stack.
+RUN /opt/venv/bin/python -c 'import importlib.metadata as m; print("\n".join(d.metadata["Name"]+"=="+d.version for d in m.distributions() if d.metadata["Name"]))' > /tmp/captum-constraints.txt \
+    && /opt/venv/bin/python -m pip install --no-index --find-links=/tmp/captum-wheels \
+       -c /tmp/captum-constraints.txt captum==0.9.0 \
+    && /opt/venv/bin/python -c 'from captum.attr import LayerIntegratedGradients; import torch; print(torch.__version__)'
+COPY backend/explorer_api.py /opt/venv/lib/python3.12/site-packages/SafeLens/explorer_api.py
+COPY backend/run_local_explorer_attribution.py /opt/venv/lib/python3.12/site-packages/SafeLens/explorer_workers/run_local_explorer_attribution.py
+COPY backend/smoke_attribution.py /opt/safelens/deploy/explorer/smoke_attribution.py
+RUN /opt/venv/bin/python /opt/safelens/deploy/explorer/smoke_attribution.py

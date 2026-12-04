@@ -7,7 +7,11 @@ import os
 from pathlib import Path
 from typing import Any
 
-from SafeLens.explorer_model import explorer_job_device, resolve_explorer_pretrained_path
+from SafeLens.explorer_model import (
+    DEFAULT_EXPLORER_MODEL_CACHE,
+    explorer_job_device,
+    resolve_explorer_pretrained_path,
+)
 
 
 def main() -> None:
@@ -44,7 +48,7 @@ def _run_jlens(run: dict[str, Any], request: dict[str, Any], *, run_id: str) -> 
     dtype = getattr(torch, dtype_name, "auto") if dtype_name != "auto" else "auto"
     cache_dir = os.environ.get(
         "SAFELENS_EXPLORER_MODEL_CACHE",
-        ".cache/safelens/local-explorer-real-flow",
+        DEFAULT_EXPLORER_MODEL_CACHE,
     )
     model_source, local_files_only, _model_provider = resolve_explorer_pretrained_path(
         model_name,

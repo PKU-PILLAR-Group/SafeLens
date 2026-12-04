@@ -1,0 +1,43 @@
+FROM alpine:3.22 AS frp-build
+ARG TARGETARCH
+COPY deploy/explorer/vendor/ /vendor/
+RUN test "$TARGETARCH" = amd64 \
+    && cd /vendor && sha256sum -c SHA256SUMS \
+    && mkdir /out && tar -xzf frp_0.65.0_linux_amd64.tar.gz -C /out --strip-components=1
+
+FROM node:22-bookworm-slim AS build
+WORKDIR /build
+COPY apps/local_explorer/package*.json ./
+RUN npm ci
+COPY apps/local_explorer/ ./
+RUN npm run build
+
+FROM ubuntu:24.04
+ENV DEBIAN_FRONTEND=noninteractive TZ=Etc/UTC
+COPY --from=frp-build /vendor/jrun-ab3530b1c4ea7e342f308399263d394b292f4c0e.tar.gz /tmp/jrun.tar.gz
+RUN apt-get update && apt-get install -y --no-install-recommends \
+       tzdata openssh-server nginx ca-certificates python3 python3-venv \
+    && mkdir -p /run/sshd \
+    && python3 -m venv /opt/venv \
+    && /opt/venv/bin/python -m pip install --no-cache-dir 'fastapi>=0.115,<1' 'uvicorn>=0.34,<1' 'httpx>=0.27,<1' \
+       /tmp/jrun.tar.gz \
+    && rm -rf /var/lib/apt/lists/* /etc/nginx/sites-enabled/default /tmp/jrun.tar.gz
+COPY --from=frp-build /out/frpc /usr/local/bin/frpc
+COPY --from=frp-build /out/frps /usr/local/bin/frps
+COPY --from=build /build/dist /usr/share/nginx/html
+COPY deploy/explorer/ /opt/safelens/deploy/explorer/
+COPY pyproject.toml README.md LICENSE /opt/safelens/
+COPY src/ /opt/safelens/src/
+COPY deploy/explorer/frpc-visitor.toml /etc/frp/frpc.toml
+COPY deploy/explorer/frpc-frontend.toml /etc/frp/frpc-frontend.toml
+COPY deploy/explorer/frps.toml /etc/frp/frps.toml
+ENV EXPLORER_API_UPSTREAM=127.0.0.1:7862 \
+    SAFELENS_FRP_MODE=external \
+    SAFELENS_CONTROL_ROOT=/control \
+    SAFELENS_BACKEND_JOB_NAME=flagsafe-interpeterbility-backend \
+    SAFELENS_EXPERIMENT_NAME=safelens-explorer \
+    PATH=/opt/venv/bin:/platform-bin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+WORKDIR /opt/safelens
+RUN python -m pip install --no-cache-dir '.[explorer]'
+EXPOSE 8080 22
+CMD ["/usr/sbin/sshd", "-D"]

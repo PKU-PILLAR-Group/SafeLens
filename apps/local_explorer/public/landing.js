@@ -1,0 +1,120 @@
+// Ordinary visits stay static. Only an explicit Try click starts the GPU job.
+const query = new URLSearchParams(window.location.search);
+if (["run", "sample", "view", "mode", "token", "layer", "head", "neuron", "track", "metric"].some(key => query.has(key))) {
+  window.location.replace(new URL(`./explorer${window.location.search}${window.location.hash}`, window.location.href));
+}
+
+const root = new URL("./", window.location.href);
+const statusBox = document.getElementById("launch-status");
+const title = document.getElementById("launch-title");
+const message = document.getElementById("launch-message");
+const cancel = document.getElementById("launch-cancel");
+const links = [...document.querySelectorAll('a[href="./try"]')];
+let pending;
+const labels = {
+  checking: "正在检查可用的后端服务…",
+  submitting: "正在向九鼎平台提交后端任务…",
+  starting: "正在启动 GPU 后端并建立连接…",
+  waiting: "正在等待 GPU 资源、镜像和后端服务…",
+  stopping: "旧后端正在释放，稍后会准备新的服务…",
+  idle: "正在准备按需启动后端…",
+  offline: "正在恢复后端连接…",
+};
+
+function setBusy(busy) {
+  statusBox.classList.toggle("is-loading", busy);
+  for (const link of links) {
+    link.setAttribute("aria-busy", String(busy));
+    if (busy) link.setAttribute("aria-disabled", "true");
+    else link.removeAttribute("aria-disabled");
+  }
+  cancel.hidden = !busy;
+}
+
+async function request(path, signal, method = "GET") {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  signal.addEventListener("abort", abort, { once: true });
+  if (signal.aborted) controller.abort();
+  const timer = setTimeout(abort, 20_000);
+  try {
+    const response = await fetch(new URL(`api/deployment${path}`, root), {
+      method, signal: controller.signal, cache: "no-store", credentials: "same-origin",
+    });
+    if (!response.ok) throw new Error(`部署接口返回 HTTP ${response.status}`);
+    if (!response.headers.get("content-type")?.includes("application/json")) {
+      throw new Error("部署接口不可用，请确认已更新前端网关。");
+    }
+    return await response.json();
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", abort);
+  }
+}
+
+function wait(ms, signal) {
+  return new Promise((resolve, reject) => {
+    const abort = () => { clearTimeout(timer); reject(new DOMException("Cancelled", "AbortError")); };
+    const timer = setTimeout(() => { signal.removeEventListener("abort", abort); resolve(); }, ms);
+    signal.addEventListener("abort", abort, { once: true });
+    if (signal.aborted) abort();
+  });
+}
+
+async function launch(link) {
+  if (pending) { statusBox.scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }
+  const controller = new AbortController();
+  pending = controller;
+  const signal = controller.signal;
+  statusBox.hidden = false;
+  statusBox.classList.remove("has-error");
+  title.textContent = "正在准备 Explorer";
+  message.textContent = "正在检查并启动后端，请稍候…";
+  setBusy(true);
+  statusBox.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  try {
+    let status = await request("/start", signal, "POST");
+    const deadline = Date.now() + 35 * 60_000;
+    let nextStart = Date.now() + 10_000;
+    while (!status.backendHealthy) {
+      if (signal.aborted) return;
+      if (status.phase === "error") throw new Error(status.message || "后端启动失败，请稍后重试。");
+      if (Date.now() >= deadline) throw new Error("后端仍未就绪，请检查平台排队情况后再次尝试。");
+      message.textContent = labels[status.phase] || "正在等待后端就绪…";
+      await wait(2000, signal);
+      try { status = await request("", signal); }
+      catch (error) {
+        if (signal.aborted) throw error;
+        message.textContent = "连接暂时中断，正在继续检查同一个后端任务…";
+        continue; // Never repeat a submit because a polling request was lost.
+      }
+      if (["idle", "offline"].includes(status.phase) && !status.backendHealthy && Date.now() >= nextStart) {
+        status = await request("/start", signal, "POST");
+        nextStart = Date.now() + 10_000;
+      }
+    }
+    if (signal.aborted) return;
+    title.textContent = "后端已就绪";
+    message.textContent = "正在进入 Explorer…";
+    window.location.assign(link.href);
+  } catch (error) {
+    if (signal.aborted) return;
+    statusBox.classList.add("has-error");
+    title.textContent = "暂时无法进入 Explorer";
+    message.textContent = `${error.message || "连接失败"} 点击“立即试用”可重试。`;
+  } finally {
+    if (pending === controller) { pending = undefined; setBusy(false); }
+  }
+}
+
+for (const link of links) link.addEventListener("click", (event) => {
+  event.preventDefault();
+  void launch(link);
+});
+cancel.addEventListener("click", () => {
+  pending?.abort();
+  title.textContent = "已取消等待";
+  message.textContent = "不会跳转页面；已提交的后端任务不会被取消，将按空闲策略自动释放。";
+  setBusy(false);
+});
+window.addEventListener("pagehide", () => pending?.abort());
