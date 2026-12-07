@@ -16,6 +16,8 @@
 
 九鼎使用 `websocket` 传输。OpenResty 依据 HTTP `Host` 和路径 `/~!frp` 把请求转给 frps，并保留 WebSocket Upgrade。frpc 在升级后的连接内完成 FRP TLS 握手。前端 visitor 直接连 Docker 宿主机的 3000 端口。浏览器入口可以由站点网关单独终止 HTTPS。
 
+已有前端容器积累了更新时，可按 [前端镜像重建与凭据迁移](FRONTEND_IMAGE.md) 固化到新镜像。
+
 ## 1. 复用已构建的镜像
 
 部署使用此前发布到 Harbor 的两个 Linux amd64 镜像：

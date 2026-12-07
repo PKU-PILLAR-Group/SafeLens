@@ -21,6 +21,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && python3 -m venv /opt/venv \
     && /opt/venv/bin/python -m pip install --no-cache-dir 'fastapi>=0.115,<1' 'uvicorn>=0.34,<1' 'httpx>=0.27,<1' \
        /tmp/jrun.tar.gz \
+    && find /etc/ssh -maxdepth 1 -type f -name 'ssh_host_*_key*' -delete \
     && rm -rf /var/lib/apt/lists/* /etc/nginx/sites-enabled/default /tmp/jrun.tar.gz
 COPY --from=frp-build /out/frpc /usr/local/bin/frpc
 COPY --from=frp-build /out/frps /usr/local/bin/frps
@@ -40,4 +41,4 @@ ENV EXPLORER_API_UPSTREAM=127.0.0.1:7862 \
 WORKDIR /opt/safelens
 RUN python -m pip install --no-cache-dir '.[explorer]'
 EXPOSE 8080 22
-CMD ["/usr/sbin/sshd", "-D"]
+CMD ["sh", "-c", "/usr/bin/ssh-keygen -A && exec /usr/sbin/sshd -D"]
