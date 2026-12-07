@@ -39,6 +39,8 @@ chmod 600 runtime.env
 
 ## 2. 配置九鼎及镜像运行参数
 
+自动选队要求提交服务实际运行 jrun v0.2.1。现有部署先按 [jrun 自动选队升级](JRUN_AUTO_QUEUE.md) 更新服务和 YAML。
+
 前端启动时读取 [runtime.env.example](runtime.env.example) 的同结构 `runtime.env`，并把 [jrun.yaml](jrun.yaml) 提交给 jrun。配置部署端运行变量：
 
 | 变量 | 值 |
@@ -50,7 +52,7 @@ chmod 600 runtime.env
 | `FRP_TOKEN`、`FRP_SECRET_KEY` | 前者匹配共享 frps token，后者是 visitor 和 provider 共同持有的 STCP secret |
 | `SAFELENS_JRUN_SERVICE_URL` | 前端容器内可达的 jrun HTTP 服务地址。默认示例使用 Docker 宿主机的 8090 |
 | `SAFELENS_EXPERIMENT_NAME`、`SAFELENS_BACKEND_JOB_NAME` | 九鼎实验和独立 job 名称。替换旧前端时应核对实际正在管理的 job 名称 |
-| `SAFELENS_QUEUE`、`SAFELENS_ACCELERATOR_MODEL` | jrun 账号有权限的九鼎队列和 GPU 型号 |
+| `SAFELENS_ACCELERATOR_MODEL` | jrun 自动选队时匹配的 GPU 型号，使用 `jrun queues` 显示的完整名称 |
 | `SAFELENS_ARTIFACT_ROOT`、`HF_HOME`、`HF_HUB_CACHE` | 从九鼎 job 内能访问并持久化的工作区与模型缓存。资源、GPU 和共享内存可在 YAML 中调整 |
 | `SAFELENS_EXPLORER_MODEL_PATHS` | 可选的 JSON 对象，将模型名映射到九鼎内的本地模型目录。例如 `{"google/gemma-3-4b-it":"/share/models/gemma-3-4b-it"}` |
 | `SAFELENS_IDLE_TIMEOUT` | 空闲回收秒数，示例为两小时（7200 秒）。设为 0 可关闭回收 |

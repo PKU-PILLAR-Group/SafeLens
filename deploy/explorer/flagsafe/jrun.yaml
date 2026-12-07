@@ -31,7 +31,8 @@ job:
     SAFELENS_GEMMA_SAE_PRELOAD: "0"
     SAFELENS_BACKEND_INSTANCE_ID: $SAFELENS_BACKEND_INSTANCE_ID
   resource_config:
-    queue_name: $SAFELENS_QUEUE
+    queue_name: auto
+    queue_category: dedicated
     priority: medium
     accelerator_model: $SAFELENS_ACCELERATOR_MODEL
     accelerator_count: 1
