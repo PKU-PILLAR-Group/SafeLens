@@ -1,6 +1,7 @@
 """API-only ASGI factory for the separated Explorer deployment."""
 
 import json
+import logging
 import os
 import sys
 import threading
@@ -8,10 +9,16 @@ import time
 import uuid
 from pathlib import Path
 
+from fastapi import HTTPException
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
 import SafeLens.explorer_api as api
 from deploy.explorer.resident_runtime import ResidentProcess, ResidentRuntime, SubprocessAdapter
+
+
+class ModelWarmupRequest(BaseModel):
+    model: str
 
 
 def dataset_runner(root, runtime, allowed_models):
@@ -84,7 +91,7 @@ class RuntimeActivity:
 
 
 def _meaningful_request(method, path):
-    if path.startswith("/api/runtime") or path in {
+    if path.startswith(("/api/runtime", "/api/model-warmup/")) or path in {
         "/api/health",
         "/api/deployment",
         "/api/prompt/options",
@@ -166,6 +173,51 @@ def app():
     @application.get("/api/runtime")
     def runtime_status():
         return activity.snapshot()
+
+    warmup = None
+    warmup_model = None
+
+    @application.post("/api/model-warmup", status_code=202)
+    def start_model_warmup(payload: ModelWarmupRequest):
+        nonlocal warmup, warmup_model
+        if payload.model not in (models or api._default_allowed_models()):
+            raise HTTPException(422, "Model is not enabled for this deployment")
+        with activity.lock:
+            if warmup and warmup.future.done() and payload.model == warmup_model:
+                state = runtime.snapshot()
+                if state.get("stage") == "model-ready" and state.get("model") == payload.model:
+                    if warmup.future.result()[0] == 0:
+                        return {"id": warmup.id}
+            if warmup and not warmup.future.done():
+                if payload.model != warmup_model:
+                    raise HTTPException(
+                        409, "Another model is loading. Try again when it finishes."
+                    )
+                return {"id": warmup.id}
+            command = [
+                sys.executable,
+                str(Path(__file__).with_name("warm_model.py")),
+                payload.model,
+            ]
+            warmup = ResidentProcess(runtime, command, Path.cwd())
+            warmup_model = payload.model
+            return {"id": warmup.id}
+
+    @application.get("/api/model-warmup/{warmup_id}")
+    def model_warmup_status(warmup_id: str):
+        with activity.lock:
+            if warmup is None or warmup.id != warmup_id:
+                raise HTTPException(404, "This model load is no longer active. Start it again.")
+            if not warmup.future.done():
+                return {"phase": "loading"}
+            code, _, error = warmup.future.result()
+            if code:
+                logging.getLogger("uvicorn.error").error("Model warmup failed: %s", error)
+                return {"phase": "error", "message": "模型加载失败，请检查九鼎后端日志。"}
+            state = runtime.snapshot()
+            if state.get("stage") != "model-ready" or state.get("model") != warmup_model:
+                return {"phase": "error", "message": "模型已被切换，请重新加载。"}
+            return {"phase": "ready", "model": warmup_model}
 
     @application.post("/api/runtime/drain")
     def drain(payload: dict):

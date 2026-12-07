@@ -1,0 +1,4 @@
+ARG BASE_IMAGE=harbor.baai.ac.cn/llm-safety-center/safelens-explorer-backend:full-update-20261128-proxy-v1
+FROM ${BASE_IMAGE}
+
+COPY deploy/explorer/backend.py deploy/explorer/resident_runtime.py deploy/explorer/warm_model.py /opt/safelens/deploy/explorer/

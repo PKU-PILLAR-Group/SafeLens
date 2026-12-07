@@ -48,3 +48,7 @@ h2,.architecture h2,.open-source h2{font-weight:550}.section-intro{color:#737d76
 @keyframes launch-spin{to{transform:rotate(360deg)}}
 @media(max-width:760px){.hero{padding-top:48px;padding-bottom:35px;gap:30px}.hero-description{font-size:13px}.hero-art{border-radius:18px}.art-caption{bottom:0}.hero-art .input,.hero-art .capture{top:15px}.hero-art .attribution,.hero-art .steering{bottom:45px}}
 @media(prefers-reduced-motion:reduce){.launch-spinner{animation:none!important}}
+
+#launch-model-form { margin-top: 12px; }
+#launch-model-form label { display: block; margin-bottom: 6px; font-size: 13px; }
+#launch-model { display: block; max-width: 100%; padding: 6px; font: inherit; }

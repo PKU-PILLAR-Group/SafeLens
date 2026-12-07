@@ -151,7 +151,20 @@ def test_prompt_requests_reuse_model_and_save_artifacts(monkeypatch, tmp_path):
     monkeypatch.setenv("SAFELENS_GEMMA_SAE_PRELOAD", "0")
     app = backend.app()
     with TestClient(app) as client:
-        pid = None
+        warmup = client.post("/api/model-warmup", json={"model": model})
+        assert warmup.status_code == 202
+        warmup_path = "/api/model-warmup/" + warmup.json()["id"]
+        deadline = time.monotonic() + 90
+        while time.monotonic() < deadline:
+            status = client.get(warmup_path).json()
+            if status["phase"] != "loading":
+                break
+            time.sleep(0.05)
+        assert status == {"phase": "ready", "model": model}
+        state = client.get("/api/runtime").json()
+        assert state["modelLoads"] == 1
+        pid = state["workerPid"]
+        assert not (tmp_path / "artifacts" / "generated").exists()
         for _ in range(2):
             submitted = client.post(
                 "/api/jobs/prompt", json={"prompt": "hello", "model": model, "maxNewTokens": 1}

@@ -1061,6 +1061,18 @@ test("opens as the minimal Chat interface shown in the reference figures", async
   expect(layout.document).toBeLessThanOrEqual(layout.viewport);
 });
 
+test("FlagSafe Chat shows the deployed analysis actions", async ({ page }) => {
+  await prepareHome(page);
+  await mockReadyPromptJob(page);
+  await page.goto("/try");
+  await runReadyAnalysis(page);
+  const controls = page.getByLabel("Explore this run");
+  await expect(controls.getByRole("button", { name: "Steer", exact: true })).toBeVisible();
+  await expect(controls.getByRole("button", { name: "Patch", exact: true })).toBeVisible();
+  await expect(controls.getByRole("button", { name: "Explain", exact: true })).toHaveCount(0);
+  await expect(controls.getByRole("button", { name: "SAE", exact: true })).toHaveCount(0);
+});
+
 test("collapses and expands the chat history sidebar", async ({ page }) => {
   await prepareHome(page);
   await page.goto("/");

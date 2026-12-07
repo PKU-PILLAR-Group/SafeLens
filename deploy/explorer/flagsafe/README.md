@@ -157,3 +157,26 @@ docker logs safelens-frps 2>&1 | grep -F 'new proxy [safelens-explorer-api]' | t
 旧镜像如需单独修复代理名，见 [后端镜像增量构建](../proxy-name-update/README.txt)。旧版前端 visitor 还可能把 `serverName` 写死在 `/etc/frp/frpc-frontend.toml`。更新该文件后需重启 visitor。当前 Compose 会挂载 visitor TOML。把 `SAFELENS_FRP_PROXY_NAME` 设成预构建后端实际注册的名称，重新创建前端容器应用环境变量。
 
 回滚时恢复上一个镜像标签、相配的 jrun 配置及 STCP 名称，并先确认现有九鼎任务的状态。已有 job 仍使用提交时的镜像参数，更新 YAML 会在下一次提交时生效。
+
+### 更新试用入口的模型预加载
+
+线上 GPU job 需先支持 `/api/model-warmup`，再更新前端静态资源。后端增量镜像复用现有后端镜像的 CUDA、Python 和 FRP 配置。用实际正在运行的 GPU 镜像作为 `BASE_IMAGE`，确保继续使用同一个 STCP 代理名。
+
+从仓库根目录运行，先设置可推送的 `backend_image` 新标签：
+
+```bash
+docker build --pull=false --network=none \
+  -f deploy/explorer/flagsafe/Dockerfile.model-warmup -t "$backend_image" .
+docker push "$backend_image"
+```
+
+更新前端实际提交的 jrun 配置中的 `job.image`（或其变量 `SAFELENS_BACKEND_IMAGE`）。下一次九鼎 job 启动后，确认后端使用新镜像。前端可继续用现有容器，保留原 API 网关和 FRP 配置。
+
+在有 Node 22 的机器执行 `npm ci --prefix apps/local_explorer` 和 `npm run build --prefix apps/local_explorer`。把 `apps/local_explorer/dist` 传到前端宿主机并备份容器原来的静态文件，再把新文件复制进去：
+
+```bash
+docker cp safelens-frontend-v8:/usr/share/nginx/html ./safelens-web-before-warmup
+docker cp apps/local_explorer/dist/. safelens-frontend-v8:/usr/share/nginx/html/
+```
+
+点击“立即试用”后选择模型并确认，页面会依次等待 GPU job 就绪和模型载入，最后进入已选好模型的对话。试用对话的分析操作隐藏 SAE 和 Explain，模型下拉菜单可继续切换模型。

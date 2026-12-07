@@ -17,6 +17,8 @@ import type { RemoteRunSummary } from "../api/explorerClient";
 import type { ExplorerRun } from "../types";
 import { generatedResponseText } from "../generatedResponse";
 
+const flagsafeChat = /\/try\/?$|^\/interpretability(?:\/|$)/.test(window.location.pathname);
+
 const ChatAnalysisWorkbench = lazy(() =>
   import("./ChatAnalysisWorkbench").then((module) => ({ default: module.ChatAnalysisWorkbench }))
 );
@@ -127,14 +129,16 @@ export function TurnCard({
             >
               <Activity size={16} /> Neuron
             </button>
-            <button
-              type="button"
-              className={analysisOpen === "feature" ? "active" : ""}
-              aria-pressed={analysisOpen === "feature"}
-              onClick={() => onToggleAnalysis("feature")}
-            >
-              <Activity size={16} /> SAE
-            </button>
+            {!flagsafeChat && (
+              <button
+                type="button"
+                className={analysisOpen === "feature" ? "active" : ""}
+                aria-pressed={analysisOpen === "feature"}
+                onClick={() => onToggleAnalysis("feature")}
+              >
+                <Activity size={16} /> SAE
+              </button>
+            )}
             <button
               type="button"
               className={analysisOpen === "patching" ? "active" : ""}
@@ -159,14 +163,16 @@ export function TurnCard({
             >
               <ScanSearch size={16} /> Attribute
             </button>
-            <button
-              type="button"
-              className={analysisOpen === "explanation" ? "active" : ""}
-              aria-pressed={analysisOpen === "explanation"}
-              onClick={() => onToggleAnalysis("explanation")}
-            >
-              <Sparkles size={16} /> Explain
-            </button>
+            {!flagsafeChat && (
+              <button
+                type="button"
+                className={analysisOpen === "explanation" ? "active" : ""}
+                aria-pressed={analysisOpen === "explanation"}
+                onClick={() => onToggleAnalysis("explanation")}
+              >
+                <Sparkles size={16} /> Explain
+              </button>
+            )}
             <button
               type="button"
               className={analysisOpen === "attention" ? "active" : ""}

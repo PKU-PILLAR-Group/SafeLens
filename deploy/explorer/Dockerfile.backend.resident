@@ -3,7 +3,7 @@ ARG BASE_IMAGE=safelens-explorer-backend:minimal-cu126-v1
 FROM ${BASE_IMAGE}
 WORKDIR /opt/safelens
 COPY deploy/explorer/backend.py deploy/explorer/resident_runtime.py deploy/explorer/resident_dataset.py \
-     deploy/explorer/smoke_resident.py /opt/safelens/deploy/explorer/
+     deploy/explorer/smoke_resident.py deploy/explorer/warm_model.py /opt/safelens/deploy/explorer/
 COPY deploy/explorer/frpc-provider-configurable.toml /opt/safelens/deploy/explorer/frpc-provider.toml
 # The minimal base uses this fixed Python 3.12 venv. Unify cache policy without
 # rebuilding/reinstalling the large CUDA dependency stack.

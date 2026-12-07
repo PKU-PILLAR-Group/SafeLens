@@ -92,7 +92,7 @@ export function ExplorerHome({
   const [prompt, setPrompt] = useState("");
   const [sourceKey, setSourceKey] = useState(activeRecord.key);
   const [models, setModels] = useState(FALLBACK_MODELS);
-  const [model, setModel] = useState(DEFAULT_MODEL);
+  const [model, setModel] = useState(() => new URLSearchParams(window.location.search).get("model") || DEFAULT_MODEL);
   const [maxNewTokens, setMaxNewTokens] = useState(DEFAULT_MAX_NEW_TOKENS);
   const [maxNewTokensLimit, setMaxNewTokensLimit] = useState(MAX_NEW_TOKENS_LIMIT);
   const [conversationId, setConversationId] = useState<string | null>(null);

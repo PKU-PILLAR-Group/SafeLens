@@ -28,7 +28,11 @@
         <section id="launch-status" class="launch-status" aria-live="polite" aria-atomic="true" hidden>
           <div class="launch-heading"><span class="launch-spinner" aria-hidden="true"></span><strong id="launch-title">正在准备 Explorer</strong></div>
           <p id="launch-message">正在检查后端，请稍候…</p>
-          <small>首次启动可能需要排队和拉取镜像。就绪后自动进入，无需重复点击。</small>
+          <form id="launch-model-form" hidden>
+            <label for="launch-model">对话模型</label>
+            <select id="launch-model" required></select>
+            <button type="submit">加载模型并进入</button>
+          </form>
           <button id="launch-cancel" type="button">取消等待</button>
         </section>
         <div class="hero-pillars" aria-label="研究路径"><div><strong>观察</strong><span>模型内部表征</span></div><div><strong>解释</strong><span>行为背后的证据</span></div><div><strong>干预</strong><span>可对比的实验结果</span></div></div>

@@ -56,7 +56,7 @@ class ModelCache:
         torch = sys.modules.get("torch")
         if torch is not None and torch.cuda.is_initialized():
             torch.cuda.empty_cache()
-        self.emit({"model": None, "devices": [], "allocatedBytes": 0})
+        self.emit({"stage": None, "model": None, "devices": [], "allocatedBytes": 0})
 
     def build(self, config):
         key = json.dumps(config.model_dump(mode="json"), sort_keys=True, default=str)
