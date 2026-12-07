@@ -1,0 +1,226 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="212" viewBox="0 0 1120 212" role="img" aria-labelledby="title description">
+  <title id="title">SafeLens</title>
+  <desc id="description">Layer 0 MLP activations from the bundled tiny-GPT-2 run. Each row is a neuron and each column a token. Teal indicates negative values and amber indicates positive values.</desc>
+  <defs>
+    <linearGradient id="background" x2="1" y2=".16" gradientUnits="objectBoundingBox">
+      <stop stop-color="#0c1d2f"/>
+      <stop offset=".56" stop-color="#122e3c"/>
+      <stop offset="1" stop-color="#104044"/>
+    </linearGradient>
+    <linearGradient id="scale">
+      <stop stop-color="#44d5c4"/>
+      <stop offset=".5" stop-color="#243b49"/>
+      <stop offset="1" stop-color="#f99e73"/>
+    </linearGradient>
+  </defs>
+  <rect x=".5" y=".5" width="1119" height="211" rx="18" fill="url(#background)" stroke="#32515d"/>
+  <!-- The project icon from safelens-logo.svg is embedded for standalone rendering. -->
+  <g transform="translate(46 58)">
+  <defs>
+    <linearGradient id="safelens-gradient" x1="12" y1="8" x2="84" y2="88" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0f766e"/>
+      <stop offset="1" stop-color="#2563eb"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="88" height="88" rx="24" fill="url(#safelens-gradient)"/>
+  <path d="M20 49c8.2-12.8 18.1-19.2 28-19.2S67.8 36.2 76 49c-8.2 12.8-18.1 19.2-28 19.2S28.2 61.8 20 49Z"
+        fill="none" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/>
+  <circle cx="48" cy="49" r="9.5" fill="#ffffff"/>
+  <circle cx="48" cy="49" r="3.4" fill="#0f766e"/>
+  <path d="M48 12v10M48 76v8M13 49h9M74 49h9" stroke="#ffffff" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="48" cy="12" r="2.4" fill="#ffffff" fill-opacity=".8"/>
+  <circle cx="48" cy="84" r="2.4" fill="#ffffff" fill-opacity=".8"/>
+  <circle cx="13" cy="49" r="2.4" fill="#ffffff" fill-opacity=".8"/>
+  <circle cx="83" cy="49" r="2.4" fill="#ffffff" fill-opacity=".8"/>
+  </g>
+  <text x="162" y="132" fill="#f4f9fa" font-family="Inter, system-ui, Helvetica, Arial, sans-serif" font-size="74" font-weight="700" letter-spacing="-3.5">SafeLens</text>
+  <g font-family="ui-monospace, Consolas, monospace" font-size="15" fill="#d0e5e6">
+    <text x="566" y="40">sshleifer/tiny-gpt2</text>
+    <text x="1062" y="40" text-anchor="end">L0 · hook_post</text>
+  </g>
+  <!-- Recorded activations from apps/local_explorer/src/realRunData.ts, ordered by neuron index. -->
+  <g transform="translate(566 54)">
+    <g transform="translate(0 0)">
+      <rect x="0" width="21" height="10" rx="2" fill="#285059"/>
+      <rect x="25" width="21" height="10" rx="2" fill="#41484f"/>
+      <rect x="50" width="21" height="10" rx="2" fill="#3e474e"/>
+      <rect x="75" width="21" height="10" rx="2" fill="#274b56"/>
+      <rect x="100" width="21" height="10" rx="2" fill="#37444d"/>
+      <rect x="125" width="21" height="10" rx="2" fill="#3d474e"/>
+      <rect x="150" width="21" height="10" rx="2" fill="#284f59"/>
+      <rect x="175" width="21" height="10" rx="2" fill="#3c464e"/>
+      <rect x="200" width="21" height="10" rx="2" fill="#41484f"/>
+      <rect x="225" width="21" height="10" rx="2" fill="#41484f"/>
+      <rect x="250" width="21" height="10" rx="2" fill="#41484f"/>
+      <rect x="275" width="21" height="10" rx="2" fill="#41484f"/>
+      <rect x="300" width="21" height="10" rx="2" fill="#40484f"/>
+      <rect x="325" width="21" height="10" rx="2" fill="#264450"/>
+      <rect x="350" width="21" height="10" rx="2" fill="#285059"/>
+      <rect x="375" width="21" height="10" rx="2" fill="#284e58"/>
+      <rect x="400" width="21" height="10" rx="2" fill="#3f484e"/>
+      <rect x="425" width="21" height="10" rx="2" fill="#41484f"/>
+      <rect x="450" width="21" height="10" rx="2" fill="#285059"/>
+      <rect x="475" width="21" height="10" rx="2" fill="#25414e"/>
+    </g>
+    <g transform="translate(0 14)">
+      <rect x="0" width="21" height="10" rx="2" fill="#b98066"/>
+      <rect x="25" width="21" height="10" rx="2" fill="#39a19b"/>
+      <rect x="50" width="21" height="10" rx="2" fill="#379893"/>
+      <rect x="75" width="21" height="10" rx="2" fill="#9a7260"/>
+      <rect x="100" width="21" height="10" rx="2" fill="#328080"/>
+      <rect x="125" width="21" height="10" rx="2" fill="#379691"/>
+      <rect x="150" width="21" height="10" rx="2" fill="#b88066"/>
+      <rect x="175" width="21" height="10" rx="2" fill="#36918e"/>
+      <rect x="200" width="21" height="10" rx="2" fill="#39a19b"/>
+      <rect x="225" width="21" height="10" rx="2" fill="#39a19a"/>
+      <rect x="250" width="21" height="10" rx="2" fill="#39a29b"/>
+      <rect x="275" width="21" height="10" rx="2" fill="#39a19b"/>
+      <rect x="300" width="21" height="10" rx="2" fill="#39a099"/>
+      <rect x="325" width="21" height="10" rx="2" fill="#635855"/>
+      <rect x="350" width="21" height="10" rx="2" fill="#b98066"/>
+      <rect x="375" width="21" height="10" rx="2" fill="#b07c65"/>
+      <rect x="400" width="21" height="10" rx="2" fill="#389c97"/>
+      <rect x="425" width="21" height="10" rx="2" fill="#39a29b"/>
+      <rect x="450" width="21" height="10" rx="2" fill="#b98066"/>
+      <rect x="475" width="21" height="10" rx="2" fill="#4f4f52"/>
+    </g>
+    <g transform="translate(0 28)">
+      <rect x="0" width="21" height="10" rx="2" fill="#705e58"/>
+      <rect x="25" width="21" height="10" rx="2" fill="#2f7174"/>
+      <rect x="50" width="21" height="10" rx="2" fill="#2e6c70"/>
+      <rect x="75" width="21" height="10" rx="2" fill="#615755"/>
+      <rect x="100" width="21" height="10" rx="2" fill="#2c5f66"/>
+      <rect x="125" width="21" height="10" rx="2" fill="#2e6b6f"/>
+      <rect x="150" width="21" height="10" rx="2" fill="#705e58"/>
+      <rect x="175" width="21" height="10" rx="2" fill="#2d686d"/>
+      <rect x="200" width="21" height="10" rx="2" fill="#2f7174"/>
+      <rect x="225" width="21" height="10" rx="2" fill="#2f7174"/>
+      <rect x="250" width="21" height="10" rx="2" fill="#2f7174"/>
+      <rect x="275" width="21" height="10" rx="2" fill="#2f7174"/>
+      <rect x="300" width="21" height="10" rx="2" fill="#2f7073"/>
+      <rect x="325" width="21" height="10" rx="2" fill="#444a4f"/>
+      <rect x="350" width="21" height="10" rx="2" fill="#705f58"/>
+      <rect x="375" width="21" height="10" rx="2" fill="#6c5c57"/>
+      <rect x="400" width="21" height="10" rx="2" fill="#2f6e72"/>
+      <rect x="425" width="21" height="10" rx="2" fill="#2f7174"/>
+      <rect x="450" width="21" height="10" rx="2" fill="#705f58"/>
+      <rect x="475" width="21" height="10" rx="2" fill="#3b454d"/>
+    </g>
+    <g transform="translate(0 42)">
+      <rect x="0" width="21" height="10" rx="2" fill="#545253"/>
+      <rect x="25" width="21" height="10" rx="2" fill="#2b5e65"/>
+      <rect x="50" width="21" height="10" rx="2" fill="#2b5a62"/>
+      <rect x="75" width="21" height="10" rx="2" fill="#4b4d51"/>
+      <rect x="100" width="21" height="10" rx="2" fill="#29525b"/>
+      <rect x="125" width="21" height="10" rx="2" fill="#2a5a61"/>
+      <rect x="150" width="21" height="10" rx="2" fill="#545152"/>
+      <rect x="175" width="21" height="10" rx="2" fill="#2a5860"/>
+      <rect x="200" width="21" height="10" rx="2" fill="#2b5e65"/>
+      <rect x="225" width="21" height="10" rx="2" fill="#2b5d64"/>
+      <rect x="250" width="21" height="10" rx="2" fill="#2b5e65"/>
+      <rect x="275" width="21" height="10" rx="2" fill="#2b5d65"/>
+      <rect x="300" width="21" height="10" rx="2" fill="#2b5d64"/>
+      <rect x="325" width="21" height="10" rx="2" fill="#39454d"/>
+      <rect x="350" width="21" height="10" rx="2" fill="#555253"/>
+      <rect x="375" width="21" height="10" rx="2" fill="#525052"/>
+      <rect x="400" width="21" height="10" rx="2" fill="#2b5c63"/>
+      <rect x="425" width="21" height="10" rx="2" fill="#2b5e65"/>
+      <rect x="450" width="21" height="10" rx="2" fill="#545253"/>
+      <rect x="475" width="21" height="10" rx="2" fill="#32424c"/>
+    </g>
+    <g transform="translate(0 56)">
+      <rect x="0" width="21" height="10" rx="2" fill="#348987"/>
+      <rect x="25" width="21" height="10" rx="2" fill="#946f5f"/>
+      <rect x="50" width="21" height="10" rx="2" fill="#896a5d"/>
+      <rect x="75" width="21" height="10" rx="2" fill="#31797b"/>
+      <rect x="100" width="21" height="10" rx="2" fill="#6e5e58"/>
+      <rect x="125" width="21" height="10" rx="2" fill="#87695c"/>
+      <rect x="150" width="21" height="10" rx="2" fill="#348887"/>
+      <rect x="175" width="21" height="10" rx="2" fill="#81665b"/>
+      <rect x="200" width="21" height="10" rx="2" fill="#946f5f"/>
+      <rect x="225" width="21" height="10" rx="2" fill="#936f5f"/>
+      <rect x="250" width="21" height="10" rx="2" fill="#946f5f"/>
+      <rect x="275" width="21" height="10" rx="2" fill="#946f5f"/>
+      <rect x="300" width="21" height="10" rx="2" fill="#926e5f"/>
+      <rect x="325" width="21" height="10" rx="2" fill="#2b5d64"/>
+      <rect x="350" width="21" height="10" rx="2" fill="#348987"/>
+      <rect x="375" width="21" height="10" rx="2" fill="#338484"/>
+      <rect x="400" width="21" height="10" rx="2" fill="#8e6c5e"/>
+      <rect x="425" width="21" height="10" rx="2" fill="#946f5f"/>
+      <rect x="450" width="21" height="10" rx="2" fill="#348987"/>
+      <rect x="475" width="21" height="10" rx="2" fill="#29525c"/>
+    </g>
+    <g transform="translate(0 70)">
+      <rect x="0" width="21" height="10" rx="2" fill="#2e6b70"/>
+      <rect x="25" width="21" height="10" rx="2" fill="#695b57"/>
+      <rect x="50" width="21" height="10" rx="2" fill="#625855"/>
+      <rect x="75" width="21" height="10" rx="2" fill="#2c6268"/>
+      <rect x="100" width="21" height="10" rx="2" fill="#525052"/>
+      <rect x="125" width="21" height="10" rx="2" fill="#615755"/>
+      <rect x="150" width="21" height="10" rx="2" fill="#2e6b6f"/>
+      <rect x="175" width="21" height="10" rx="2" fill="#5d5654"/>
+      <rect x="200" width="21" height="10" rx="2" fill="#695b57"/>
+      <rect x="225" width="21" height="10" rx="2" fill="#685b56"/>
+      <rect x="250" width="21" height="10" rx="2" fill="#695b57"/>
+      <rect x="275" width="21" height="10" rx="2" fill="#695b57"/>
+      <rect x="300" width="21" height="10" rx="2" fill="#685a56"/>
+      <rect x="325" width="21" height="10" rx="2" fill="#28505a"/>
+      <rect x="350" width="21" height="10" rx="2" fill="#2e6b70"/>
+      <rect x="375" width="21" height="10" rx="2" fill="#2d696d"/>
+      <rect x="400" width="21" height="10" rx="2" fill="#655956"/>
+      <rect x="425" width="21" height="10" rx="2" fill="#695b57"/>
+      <rect x="450" width="21" height="10" rx="2" fill="#2e6b70"/>
+      <rect x="475" width="21" height="10" rx="2" fill="#274955"/>
+    </g>
+    <g transform="translate(0 84)">
+      <rect x="0" width="21" height="10" rx="2" fill="#42c9bb"/>
+      <rect x="25" width="21" height="10" rx="2" fill="#f89e73"/>
+      <rect x="50" width="21" height="10" rx="2" fill="#e4946f"/>
+      <rect x="75" width="21" height="10" rx="2" fill="#3caea5"/>
+      <rect x="100" width="21" height="10" rx="2" fill="#b07c65"/>
+      <rect x="125" width="21" height="10" rx="2" fill="#df926e"/>
+      <rect x="150" width="21" height="10" rx="2" fill="#41c8ba"/>
+      <rect x="175" width="21" height="10" rx="2" fill="#d58d6c"/>
+      <rect x="200" width="21" height="10" rx="2" fill="#f89e73"/>
+      <rect x="225" width="21" height="10" rx="2" fill="#f79d73"/>
+      <rect x="250" width="21" height="10" rx="2" fill="#f99e73"/>
+      <rect x="275" width="21" height="10" rx="2" fill="#f89e73"/>
+      <rect x="300" width="21" height="10" rx="2" fill="#f59c72"/>
+      <rect x="325" width="21" height="10" rx="2" fill="#31797b"/>
+      <rect x="350" width="21" height="10" rx="2" fill="#42cabb"/>
+      <rect x="375" width="21" height="10" rx="2" fill="#40c2b4"/>
+      <rect x="400" width="21" height="10" rx="2" fill="#ed9971"/>
+      <rect x="425" width="21" height="10" rx="2" fill="#f99e73"/>
+      <rect x="450" width="21" height="10" rx="2" fill="#42c9bb"/>
+      <rect x="475" width="21" height="10" rx="2" fill="#2d666c"/>
+    </g>
+    <g transform="translate(0 98)">
+      <rect x="0" width="21" height="10" rx="2" fill="#2d686d"/>
+      <rect x="25" width="21" height="10" rx="2" fill="#645956"/>
+      <rect x="50" width="21" height="10" rx="2" fill="#5e5654"/>
+      <rect x="75" width="21" height="10" rx="2" fill="#2c5f66"/>
+      <rect x="100" width="21" height="10" rx="2" fill="#4f4f51"/>
+      <rect x="125" width="21" height="10" rx="2" fill="#5d5554"/>
+      <rect x="150" width="21" height="10" rx="2" fill="#2d686d"/>
+      <rect x="175" width="21" height="10" rx="2" fill="#595454"/>
+      <rect x="200" width="21" height="10" rx="2" fill="#645956"/>
+      <rect x="225" width="21" height="10" rx="2" fill="#645956"/>
+      <rect x="250" width="21" height="10" rx="2" fill="#645956"/>
+      <rect x="275" width="21" height="10" rx="2" fill="#645956"/>
+      <rect x="300" width="21" height="10" rx="2" fill="#635855"/>
+      <rect x="325" width="21" height="10" rx="2" fill="#284e59"/>
+      <rect x="350" width="21" height="10" rx="2" fill="#2d686d"/>
+      <rect x="375" width="21" height="10" rx="2" fill="#2d666b"/>
+      <rect x="400" width="21" height="10" rx="2" fill="#615755"/>
+      <rect x="425" width="21" height="10" rx="2" fill="#645956"/>
+      <rect x="450" width="21" height="10" rx="2" fill="#2d686d"/>
+      <rect x="475" width="21" height="10" rx="2" fill="#274954"/>
+    </g>
+  </g>
+  <g font-family="ui-monospace, Consolas, monospace" font-size="13" fill="#c0d6da">
+    <text x="566" y="187">T0</text>
+    <text x="1062" y="187" text-anchor="end">T19</text>
+  </g>
+  <rect x="785" y="179" width="58" height="4" rx="2" fill="url(#scale)"/>
+  <path d="M773 181h6 M849 181h6 m-3-3v6" stroke="#c0d6da" stroke-width="1.5" stroke-linecap="round"/>
+</svg>
