@@ -26,6 +26,25 @@ docker push "$image"
 
 `FRP_TOKEN` 和 `FRP_SECRET_KEY` 在 jrun YAML 中使用 `$FRP_TOKEN` 和 `$FRP_SECRET_KEY`，在 visitor TOML 中使用模板变量。已有线上 YAML 若含写死的值，把需要保留的非敏感定制合并到仓库模板，再在宿主机挂载。使用自动选队前，先确认 8090 提交服务已经运行 jrun v0.2.1。沿用旧服务时继续使用已验证的固定队列配置。已有 `/control/jrun-http.json` 优先于环境变量，确认其中的空闲超时仍为 7200 秒。
 
+## 从旧的两个 env 文件迁移
+
+旧 `docker run` 通过 `--env-file safelens-runtime.env --env-file safelens-control.env` 加载运行参数。若沿用原启动方式，可以继续维护这两个文件。使用本目录的 Compose 时，按 `runtime.env.example` 创建一个 `runtime.env`，并从旧文件逐项迁移仍在使用的配置。两个文件里若有同名变量，先核对实际需要的值。可以在旧配置目录只列变量名：
+
+```bash
+awk -F= '/^[[:space:]]*[A-Za-z_][A-Za-z0-9_]*=/{print FILENAME ": " $1}' safelens-runtime.env safelens-control.env
+```
+
+| 核对项 | 新部署的值与来源 |
+| --- | --- |
+| 前后端镜像 | `SAFELENS_FRONTEND_IMAGE` 写新前端标签。 `SAFELENS_BACKEND_IMAGE` 用已验证的预加载镜像。若挂载的 `jrun.yaml` 写死 `job.image`，以 YAML 为准 |
+| 九鼎访问 frps | `FRP_SERVER_ADDR` 写平台 WebSocket 网关域名，`FRP_SERVER_PORT=80`。DNS 需要映射时设置 `FRP_SERVER_HOSTS_IP`。FlagSafe 的 jrun 模板直接设置 `FRP_PROTOCOL: websocket` |
+| 前端 visitor | Compose 使用 `host.docker.internal:3000`、`tcp`。检查旧 `/control/frp-frontend.json` 是否覆盖成了别的地址、端口或模式 |
+| jrun 调度、空闲回收 | `SAFELENS_JRUN_TRANSPORT=http`，服务 URL 用前端容器能访问的真实地址。设 `SAFELENS_IDLE_TIMEOUT=7200`，同时核对保留下来的 `/control/jrun-http.json` 的 `service_url` 和 `idle_timeout` |
+| 队列与 GPU | 自动选队写在 `jrun.yaml` 的 `resource_config`。确认生效模板没有引用 `$SAFELENS_QUEUE` 后，可从新 env 文件省略它。保留 GPU 型号、项目和共享路径配置 |
+| 凭据 | 前端运行时仍需 `FRP_TOKEN` 和 `FRP_SECRET_KEY`。HTTP 调度用到的九鼎 AK/SK 或 token 由 8090 服务保管 |
+
+`safelens-control.env` 是旧的启动参数文件，`/control` 是任务状态和运行配置所在的持久卷。合并 env 文件时，继续挂载现有 `/control`。修改 env 文件后，通过 `docker compose --env-file runtime.env up -d frontend` 应用更新。按现有 `docker run` 方式部署时，使用更新后的 env 文件重建容器。
+
 ## 切换容器
 
 先识别已有状态卷和挂载位置。命令只输出挂载相关信息：
